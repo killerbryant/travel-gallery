@@ -1,149 +1,528 @@
 ---
 import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import heroImg from '../assets/studio/hero.jpg';
 import { getAlbums } from '../lib/albums';
-import { SITE_INFO } from '../lib/config';
+import { LICENSING_SCOPE, SITE_INFO } from '../lib/config';
 
-const albums = getAlbums();
-const totalPhotos = albums.reduce((sum, a) => sum + a.photos.length, 0);
+const albums = await getAlbums();
+const featuredAlbums = albums.filter((a) => a.featured);
+const displayAlbums = featuredAlbums.length > 0 ? featuredAlbums : albums;
+const previewPhotos = albums.flatMap((a) => a.photos).slice(0, 6);
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 ---
 
-<BaseLayout title={`${SITE_INFO.title}｜個人攝影相簿`}>
-  <section class="hero">
-    <h1>{SITE_INFO.title}</h1>
-    <p>{SITE_INFO.subtitle}</p>
-    {albums.length > 0 && (
-      <p class="hero-stats">
-        {albums.length} 趟旅程 · {totalPhotos} 張照片 · <a href={`${base}/all/`} class="stats-link">瀏覽全部</a>
-      </p>
+<BaseLayout title={SITE_INFO.title} description={SITE_INFO.description} overlayHeader={true}>
+  <!-- 1. Atmospheric Gentleman Hero -->
+  <section class="hero" aria-label="主視覺">
+    <div class="hero-bg">
+      <Image
+        src={heroImg}
+        widths={[960, 1440, 1920]}
+        sizes="100vw"
+        format="webp"
+        quality={86}
+        alt="Edison Dai Travel Photography"
+        loading="eager"
+        fetchpriority="high"
+      />
+      <div class="hero-scrim" aria-hidden="true"></div>
+    </div>
+
+    <div class="container hero-content">
+      <div class="hero-frame corner-frame">
+        <span class="hero-eyebrow">{SITE_INFO.heroEyebrow}</span>
+        <h1 class="serif hero-title">{SITE_INFO.heroHeadline}</h1>
+        <p class="hero-sub">{SITE_INFO.heroSubheadline}</p>
+
+        <div class="hero-cta">
+          <a href="#selected-series" class="btn-solid hero-btn-brass">瀏覽精選系列</a>
+          <a href={`${base}/licensing/#contact`} class="btn-outline hero-btn-ghost">旅拍影像授權洽詢</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="container hero-foot">
+      <span class="mono">EDISON DAI · ARCHIVE VOL. {new Date().getFullYear()}</span>
+      <a href="#selected-series" class="scroll-cue">SCROLL ↓</a>
+    </div>
+  </section>
+
+  <!-- 2. Selected Travel Dispatches -->
+  <section id="selected-series" class="container section-block" aria-label="精選旅拍系列">
+    <div class="section-label">
+      <span class="section-label-left">
+        <span class="num">01</span>
+        <span>精選旅拍系列 · SELECTED DISPATCHES</span>
+      </span>
+      <span class="mono">{String(displayAlbums.length).padStart(2, '0')} SERIES</span>
+    </div>
+
+    {displayAlbums.length === 0 ? (
+      <div class="empty-box">
+        <p>尚未偵測到旅拍照片。請於 <code>src/assets/trips/資料夾名稱/</code> 放入圖片後重新啟動。</p>
+      </div>
+    ) : (
+      <div class="series-list">
+        {displayAlbums.map((album, idx) => (
+          <article class:list={['series-row', { 'is-reversed': idx % 2 === 1 }]}>
+            <a href={`${base}/trips/${album.slug}/`} class="series-media corner-frame">
+              <Image
+                src={album.cover}
+                widths={[640, 960, 1280]}
+                sizes="(max-width: 900px) 100vw, 58vw"
+                format="webp"
+                quality={84}
+                alt={album.title}
+                loading={idx === 0 ? 'eager' : 'lazy'}
+              />
+            </a>
+
+            <div class="series-info">
+              <span class="series-num serif">{album.seriesNumber}</span>
+              <p class="eyebrow">{[album.location, album.date].filter(Boolean).join(' · ')}</p>
+              <h2 class="serif series-title">
+                <a href={`${base}/trips/${album.slug}/`}>{album.title}</a>
+              </h2>
+              {album.description && <p class="series-desc">{album.description}</p>}
+
+              <dl class="series-meta">
+                <div>
+                  <dt>REF PREFIX</dt>
+                  <dd class="mono">ED-{album.refPrefix}</dd>
+                </div>
+                <div>
+                  <dt>PLATES</dt>
+                  <dd class="mono">{String(album.photos.length).padStart(2, '0')} FRAMES</dd>
+                </div>
+              </dl>
+
+              <a href={`${base}/trips/${album.slug}/`} class="link-underline">
+                檢視系列與編號 <span aria-hidden="true">→</span>
+              </a>
+            </div>
+          </article>
+        ))}
+      </div>
     )}
   </section>
 
-  {albums.length === 0 ? (
-    <div class="empty">
-      <p>尚未偵測到任何照片。</p>
-      <p>請在 <code>src/assets/trips/旅程資料夾名稱/</code> 放入圖片後重新啟動或建置。</p>
-    </div>
-  ) : (
-    <section class="album-grid" aria-label="旅程相簿列表">
-      {albums.map((album, idx) => (
-        <a href={`${base}/trips/${album.slug}/`} class="album-card">
-          <div class="cover-wrap">
-            <Image
-              src={album.cover}
-              widths={[480, 960]}
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-              format="webp"
-              quality={82}
-              alt={album.title}
-              loading={idx < 3 ? 'eager' : 'lazy'}
-            />
-          </div>
-          <div class="album-info">
-            <div class="album-title-row">
-              <h2>{album.title}</h2>
-              <span class="album-count">{album.photos.length} 張</span>
+  <!-- 3. Contact Sheet Preview -->
+  {previewPhotos.length > 0 && (
+    <section class="container section-block" aria-label="影像典藏索引">
+      <div class="section-label">
+        <span class="section-label-left">
+          <span class="num">02</span>
+          <span>影像典藏索引 · CONTACT SHEET</span>
+        </span>
+        <span class="mono">{String(albums.reduce((s, a) => s + a.photos.length, 0)).padStart(2, '0')} FRAMES</span>
+      </div>
+
+      <div class="strip-grid">
+        {previewPhotos.map((photo) => (
+          <a href={`${base}/all/`} class="strip-item" title={`${photo.refCode} · ${photo.title}`}>
+            <div class="strip-thumb">
+              <Image
+                src={photo.src}
+                widths={[360, 640]}
+                sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 16vw"
+                format="webp"
+                quality={78}
+                alt={photo.title}
+                loading="lazy"
+              />
             </div>
-            <p class="album-meta">
-              {[album.location, album.date].filter(Boolean).join(' · ')}
-            </p>
-            {album.description && <p class="album-desc">{album.description}</p>}
-          </div>
+            <div class="strip-cap">
+              <span class="mono strip-num">{photo.plateNumber}</span>
+              <span class="strip-title">{photo.title}</span>
+            </div>
+          </a>
+        ))}
+      </div>
+
+      <div class="strip-more">
+        <a href={`${base}/all/`} class="link-underline">
+          進入完整影像典藏與索引清單 <span aria-hidden="true">→</span>
         </a>
-      ))}
+      </div>
     </section>
   )}
 
+  <!-- 4. Licensing Scope (Travel Image Licensing ONLY) -->
+  <section class="container section-block" aria-label="旅拍影像授權範圍">
+    <div class="section-label">
+      <span class="section-label-left">
+        <span class="num">03</span>
+        <span>旅拍影像授權 · LICENSING SCOPE</span>
+      </span>
+      <span class="mono">EXISTING ARCHIVE ONLY</span>
+    </div>
+
+    <div class="scope-grid">
+      {LICENSING_SCOPE.map((item) => (
+        <div class="scope-card">
+          <span class="scope-roman serif">{item.roman}</span>
+          <h3 class="serif scope-title">{item.title}</h3>
+          <span class="scope-en">{item.titleEn}</span>
+          <p class="scope-desc">{item.description}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <!-- 5. Licensing Inquiry CTA -->
+  <section class="container section-block">
+    <div class="cta-panel corner-frame">
+      <span class="eyebrow">IMAGE LICENSING INQUIRIES</span>
+      <h2 class="serif cta-title">需要授權使用站內旅拍影像？</h2>
+      <p class="cta-sub">歡迎記下作品參考編號來信洽詢；本網站僅提供既有影像授權。</p>
+      <div class="cta-actions">
+        <a href={`${base}/licensing/#contact`} class="btn-solid">查看授權須知與流程</a>
+        <a href={`mailto:${SITE_INFO.email}`} class="btn-outline">{SITE_INFO.email}</a>
+      </div>
+    </div>
+  </section>
+
   <style>
     .hero {
-      text-align: center;
-      margin-bottom: 40px;
-    }
-    .hero h1 {
-      margin: 0 0 8px;
-      font-size: clamp(1.9rem, 4.5vw, 2.7rem);
-      letter-spacing: 0.08em;
-    }
-    .hero p {
-      margin: 0;
-      color: var(--muted);
-    }
-    .hero-stats {
-      margin-top: 10px !important;
-      font-size: 0.88rem;
-    }
-    .stats-link {
-      color: var(--text);
-      text-decoration: underline;
-      text-underline-offset: 3px;
-    }
-    .empty {
-      text-align: center;
-      color: var(--muted);
-      padding: 56px 20px;
-      border: 1px dashed var(--border);
-      border-radius: var(--radius);
-    }
-    .album-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      gap: 24px;
-    }
-    .album-card {
+      position: relative;
+      min-height: min(94vh, 960px);
       display: flex;
       flex-direction: column;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
+      justify-content: flex-end;
       overflow: hidden;
-      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      color: #ebe6dd;
+      background: #0d1014;
     }
-    .album-card:hover {
-      transform: translateY(-3px);
-      box-shadow: var(--shadow);
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 0;
     }
-    .cover-wrap {
-      aspect-ratio: 4 / 3;
-      overflow: hidden;
-      background: var(--surface-alt);
-    }
-    .cover-wrap :global(img) {
+    .hero-bg :global(img) {
       width: 100%;
       height: 100%;
       object-fit: cover;
-      transition: transform 0.35s ease;
+      object-position: center;
+      filter: brightness(0.82) contrast(1.06);
     }
-    .album-card:hover .cover-wrap :global(img) {
+    .hero-scrim {
+      position: absolute;
+      inset: 0;
+      background:
+        linear-gradient(to right, rgba(13, 16, 20, 0.78) 0%, rgba(13, 16, 20, 0.25) 60%, rgba(13, 16, 20, 0.45) 100%),
+        linear-gradient(to top, rgba(13, 16, 20, 0.88) 0%, rgba(13, 16, 20, 0.16) 52%, rgba(13, 16, 20, 0.42) 100%);
+    }
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      padding-top: 120px;
+      padding-bottom: clamp(48px, 7vw, 84px);
+    }
+    .hero-frame {
+      max-width: 760px;
+      padding: clamp(22px, 3vw, 38px) clamp(20px, 3vw, 40px);
+      border-left: 1px solid rgba(194, 160, 114, 0.35);
+    }
+    .hero-eyebrow {
+      display: inline-block;
+      font-size: 0.7rem;
+      letter-spacing: 0.28em;
+      color: #c2a072;
+      margin-bottom: 18px;
+    }
+    .hero-title {
+      margin: 0;
+      font-size: clamp(2.15rem, 4.9vw, 4.15rem);
+      line-height: 1.2;
+      letter-spacing: 0.03em;
+      color: #f3f0e9;
+    }
+    .hero-sub {
+      margin: 18px 0 0;
+      font-size: 0.92rem;
+      letter-spacing: 0.14em;
+      color: rgba(235, 230, 221, 0.78);
+    }
+    .hero-cta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 32px;
+    }
+    .hero-btn-brass {
+      background: #c2a072;
+      color: #0d1014;
+      border-color: #c2a072;
+    }
+    .hero-btn-brass:hover {
+      background: transparent;
+      color: #f3f0e9;
+      border-color: #c2a072;
+    }
+    .hero-btn-ghost {
+      color: #ebe6dd;
+      border-color: rgba(235, 230, 221, 0.45);
+    }
+    .hero-btn-ghost:hover {
+      background: #ebe6dd;
+      color: #0d1014;
+      border-color: #ebe6dd;
+    }
+    .hero-foot {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px clamp(20px, 4vw, 58px) 24px;
+      border-top: 1px solid rgba(235, 230, 221, 0.14);
+      font-size: 0.68rem;
+      letter-spacing: 0.22em;
+      color: rgba(235, 230, 221, 0.68);
+    }
+    .scroll-cue:hover {
+      color: #c2a072;
+    }
+
+    .section-block {
+      margin-top: clamp(72px, 9vw, 128px);
+    }
+    .empty-box {
+      padding: 64px 20px;
+      border: 1px dashed var(--border-strong);
+      text-align: center;
+      color: var(--muted);
+    }
+
+    /* Alternating Series Showcase */
+    .series-list {
+      display: flex;
+      flex-direction: column;
+      gap: clamp(56px, 8vw, 112px);
+    }
+    .series-row {
+      display: grid;
+      grid-template-columns: 1.35fr 0.9fr;
+      gap: clamp(28px, 5vw, 72px);
+      align-items: center;
+    }
+    .series-row.is-reversed .series-media {
+      order: 2;
+    }
+    .series-row.is-reversed .series-info {
+      order: 1;
+    }
+    .series-media {
+      display: block;
+      overflow: hidden;
+      background: var(--surface);
+      aspect-ratio: 3 / 2;
+      border: 1px solid var(--border);
+    }
+    [data-mat='mat'] .series-media {
+      padding: clamp(10px, 1.4vw, 20px);
+      background: var(--mat-bg);
+    }
+    .series-media :global(img) {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .series-media:hover :global(img) {
+      transform: scale(1.03);
+    }
+
+    .series-info {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .series-num {
+      font-size: clamp(2.6rem, 4.4vw, 3.8rem);
+      line-height: 0.95;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+    .series-title {
+      margin: 8px 0 0;
+      font-size: clamp(1.75rem, 3vw, 2.55rem);
+      line-height: 1.22;
+      letter-spacing: 0.02em;
+    }
+    .series-desc {
+      margin: 16px 0 0;
+      font-size: 0.94rem;
+      color: var(--muted);
+      line-height: 1.85;
+      max-width: 44ch;
+    }
+    .series-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 32px;
+      margin: 24px 0 28px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      width: 100%;
+    }
+    .series-meta dt {
+      font-size: 0.64rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .series-meta dd {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--text);
+    }
+
+    /* Contact Sheet Strip */
+    .strip-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .strip-item {
+      display: block;
+    }
+    .strip-thumb {
+      aspect-ratio: 4 / 5;
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      transition: border-color 0.25s ease;
+    }
+    .strip-item:hover .strip-thumb {
+      border-color: var(--accent);
+    }
+    .strip-thumb :global(img) {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.6s ease;
+    }
+    .strip-item:hover .strip-thumb :global(img) {
       transform: scale(1.04);
     }
-    .album-info {
-      padding: 16px 18px 18px;
-    }
-    .album-title-row {
+    .strip-cap {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
+      flex-direction: column;
+      gap: 2px;
+      padding-top: 8px;
     }
-    .album-info h2 {
-      margin: 0;
-      font-size: 1.12rem;
+    .strip-num {
+      font-size: 0.62rem;
+      color: var(--accent);
+      letter-spacing: 0.06em;
     }
-    .album-count {
+    .strip-title {
       font-size: 0.78rem;
       color: var(--muted);
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .album-meta {
-      margin: 4px 0 0;
-      font-size: 0.85rem;
+    .strip-more {
+      margin-top: 28px;
+      text-align: right;
+    }
+
+    /* Licensing Scope */
+    .scope-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(24px, 4vw, 48px);
+    }
+    .scope-card {
+      padding: 26px 24px 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--accent);
+    }
+    .scope-roman {
+      font-size: 1.5rem;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .scope-title {
+      margin: 14px 0 4px;
+      font-size: 1.48rem;
+      font-weight: 500;
+    }
+    .scope-en {
+      display: block;
+      font-size: 0.64rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .scope-desc {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+
+    /* CTA Panel */
+    .cta-panel {
+      text-align: center;
+      padding: clamp(50px, 7vw, 88px) clamp(20px, 4vw, 48px);
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+    }
+    .cta-title {
+      margin: 14px auto 12px;
+      max-width: 24ch;
+      font-size: clamp(1.7rem, 3.6vw, 2.75rem);
+      line-height: 1.3;
+    }
+    .cta-sub {
+      margin: 0;
+      font-size: 0.88rem;
+      letter-spacing: 0.06em;
       color: var(--muted);
     }
-    .album-desc {
-      margin: 10px 0 0;
-      font-size: 0.88rem;
-      line-height: 1.5;
+    .cta-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+      margin-top: 32px;
+    }
+
+    @media (max-width: 1024px) {
+      .strip-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+      .scope-grid {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+    }
+    @media (max-width: 860px) {
+      .series-row {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+      .series-row.is-reversed .series-media,
+      .series-row.is-reversed .series-info {
+        order: initial;
+      }
+      .series-media {
+        aspect-ratio: 4 / 3;
+      }
+    }
+    @media (max-width: 600px) {
+      .strip-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .hero-frame {
+        border-left: none;
+        padding: 18px 8px;
+      }
     }
   </style>
 </BaseLayout>

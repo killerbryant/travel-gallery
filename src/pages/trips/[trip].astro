@@ -6,18 +6,24 @@ import { getAlbums, type Album } from '../../lib/albums';
 import { DEFAULT_SETTINGS, SITE_INFO } from '../../lib/config';
 
 export async function getStaticPaths() {
-  const albums = getAlbums();
-  return albums.map((album) => ({
+  const albums = await getAlbums();
+  return albums.map((album, idx) => ({
     params: { trip: album.slug },
-    props: { album },
+    props: {
+      album,
+      prevAlbum: albums[(idx - 1 + albums.length) % albums.length],
+      nextAlbum: albums[(idx + 1) % albums.length],
+    },
   }));
 }
 
 interface Props {
   album: Album;
+  prevAlbum: Album;
+  nextAlbum: Album;
 }
 
-const { album } = Astro.props;
+const { album, prevAlbum, nextAlbum } = Astro.props;
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
 const items = await Promise.all(
@@ -27,71 +33,117 @@ const items = await Promise.all(
       src: photo.src,
       width: targetWidth,
       format: 'webp',
-      quality: 85,
+      quality: 86,
     });
     return { ...photo, fullSrc: large.src };
   })
 );
 ---
 
-<BaseLayout title={`${album.title}｜${SITE_INFO.title}`} description={album.description || album.title}>
-  <div class="trip-head">
-    <a href={`${base}/`} class="back-link">← 回相簿總覽</a>
-    <div class="trip-head-row">
-      <div>
-        <h1>{album.title}</h1>
-        <p class="trip-meta">
-          {[album.location, album.date, `${items.length} 張`].filter(Boolean).join(' · ')}
-        </p>
-        {album.description && <p class="trip-desc">{album.description}</p>}
+<BaseLayout
+  title={`${album.title}｜${SITE_INFO.brandEn}`}
+  description={album.description || `${album.title} — ${SITE_INFO.title}`}
+>
+  <section class="container dossier">
+    <a href={`${base}/#selected-series`} class="back-link">← 返回精選系列</a>
+
+    <div class="dossier-head">
+      <div class="dossier-title-col">
+        <span class="eyebrow">DISPATCH {album.seriesNumber}</span>
+        <h1 class="serif">{album.title}</h1>
+        {album.description && <p class="dossier-desc">{album.description}</p>}
       </div>
 
-      <div class="layout-switch" role="group" aria-label="快速切換版面">
-        <button type="button" class="sw-btn" data-mode="grid">網格</button>
-        <button type="button" class="sw-btn" data-mode="masonry">瀑布流</button>
-        <button type="button" class="sw-btn" data-mode="editorial">雜誌</button>
+      <dl class="dossier-meta">
+        {album.location && (
+          <div>
+            <dt>LOCATION</dt>
+            <dd>{album.location}</dd>
+          </div>
+        )}
+        {album.date && (
+          <div>
+            <dt>DATE</dt>
+            <dd class="mono">{album.date}</dd>
+          </div>
+        )}
+        <div>
+          <dt>LICENSE PREFIX</dt>
+          <dd class="mono">ED-{album.refPrefix}</dd>
+        </div>
+        <div>
+          <dt>PLATES</dt>
+          <dd class="mono">{String(items.length).padStart(2, '0')} FRAMES</dd>
+        </div>
+      </dl>
+    </div>
+
+    <div class="series-toolbar">
+      <span class="toolbar-hint mono">點擊影像可檢視 100% 細節並洽詢單幅授權</span>
+      <div class="view-tabs" role="group" aria-label="切換版面模式">
+        <button type="button" class="tab-btn sw-btn" data-mode="editorial">雜誌策展</button>
+        <button type="button" class="tab-btn sw-btn" data-mode="masonry">瀑布流</button>
+        <button type="button" class="tab-btn sw-btn" data-mode="grid">齊平畫冊</button>
       </div>
     </div>
-  </div>
+  </section>
 
-  <section
-    id="tripPhotoWall"
-    class="photo-wall"
-    data-layout={DEFAULT_SETTINGS.layout}
-    data-caption={DEFAULT_SETTINGS.captionMode}
-    aria-label="照片列表"
-  >
-    {items.map((item, idx) => (
-      <div class="photo-item">
-        <button
-          type="button"
-          class="photo-card js-photo-trigger"
-          data-full={item.fullSrc}
-          data-title={item.title}
-          data-sub={[album.location, album.date].filter(Boolean).join(' · ')}
-          data-note={item.note}
-        >
-          <div class="photo-thumb">
-            <Image
-              src={item.src}
-              widths={[480, 960]}
-              sizes="(max-width: 640px) 50vw, 33vw"
-              format="webp"
-              quality={80}
-              alt={item.title}
-              loading={idx < 6 ? 'eager' : 'lazy'}
-            />
-          </div>
-          {(item.title || item.note) && (
+  <section class="container">
+    <div
+      id="tripPhotoWall"
+      class="photo-wall"
+      data-layout={DEFAULT_SETTINGS.layout}
+      data-caption={DEFAULT_SETTINGS.captionMode}
+      aria-label={`${album.title} 旅拍影像列表`}
+    >
+      {items.map((item, idx) => (
+        <div class="photo-item">
+          <button
+            type="button"
+            class="photo-card js-photo-trigger"
+            data-full={item.fullSrc}
+            data-ref={item.refCode}
+            data-series={`DISPATCH ${album.seriesNumber} · ${album.title}`}
+            data-title={item.title}
+            data-sub={[album.location, album.date].filter(Boolean).join(' · ')}
+            data-note={item.note}
+          >
+            <div class="photo-thumb">
+              <Image
+                src={item.src}
+                widths={[640, 960, 1280]}
+                sizes="(max-width: 640px) 100vw, 50vw"
+                format="webp"
+                quality={84}
+                alt={item.title}
+                loading={idx < 4 ? 'eager' : 'lazy'}
+              />
+            </div>
             <div class="photo-cap">
-              <span class="cap-title">{item.title}</span>
+              <div class="cap-left">
+                <span class="cap-plate">{item.plateNumber}</span>
+                <span class="cap-title">{item.title}</span>
+              </div>
               {item.note && <span class="cap-note">{item.note}</span>}
             </div>
-          )}
-        </button>
-      </div>
-    ))}
+          </button>
+        </div>
+      ))}
+    </div>
   </section>
+
+  {prevAlbum.slug !== album.slug && (
+    <nav class="container series-pager" aria-label="上下一系列導覽">
+      <a href={`${base}/trips/${prevAlbum.slug}/`} class="pager-link prev">
+        <span class="eyebrow">← PREVIOUS DISPATCH</span>
+        <span class="serif pager-title">{prevAlbum.seriesNumber}. {prevAlbum.title}</span>
+      </a>
+      <a href={`${base}/trips/${nextAlbum.slug}/`} class="pager-link next">
+        <span class="eyebrow">NEXT DISPATCH →</span>
+        <span class="serif pager-title">{nextAlbum.seriesNumber}. {nextAlbum.title}</span>
+      </a>
+    </nav>
+  )}
 
   <Lightbox />
 
@@ -112,7 +164,7 @@ const items = await Promise.all(
         s.layout = btn.dataset.mode;
         (window as any).__GALLERY_SETTINGS__ = s;
         try {
-          localStorage.setItem('gallery-settings-v1', JSON.stringify(s));
+          localStorage.setItem('edison-dai-settings-v3', JSON.stringify(s));
         } catch {}
         window.dispatchEvent(new CustomEvent('gallery:settings-changed', { detail: s }));
         syncSwitch();
@@ -124,57 +176,112 @@ const items = await Promise.all(
   </script>
 
   <style>
-    .trip-head {
-      margin-bottom: 28px;
+    .dossier {
+      padding-top: clamp(36px, 5vw, 68px);
+      margin-bottom: clamp(28px, 4vw, 48px);
     }
     .back-link {
       display: inline-block;
-      margin-bottom: 12px;
+      font-size: 0.78rem;
+      letter-spacing: 0.14em;
       color: var(--muted);
-      font-size: 0.9rem;
+      margin-bottom: 28px;
+      transition: color 0.2s ease;
     }
     .back-link:hover {
-      color: var(--text);
+      color: var(--accent);
     }
-    .trip-head-row {
+    .dossier-head {
+      display: grid;
+      grid-template-columns: 1.4fr 1fr;
+      gap: clamp(28px, 5vw, 64px);
+      align-items: end;
+      padding-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+    }
+    .dossier-title-col h1 {
+      margin: 10px 0 0;
+      font-size: clamp(2.2rem, 5vw, 3.8rem);
+      line-height: 1.15;
+    }
+    .dossier-desc {
+      margin: 18px 0 0;
+      font-size: 0.96rem;
+      color: var(--muted);
+      line-height: 1.85;
+      max-width: 52ch;
+    }
+    .dossier-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px 24px;
+      margin: 0;
+    }
+    .dossier-meta dt {
+      font-size: 0.63rem;
+      letter-spacing: 0.2em;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+    .dossier-meta dd {
+      margin: 0;
+      font-size: 0.86rem;
+    }
+    .series-toolbar {
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-end;
+      align-items: center;
       justify-content: space-between;
       gap: 16px;
+      padding-top: 18px;
     }
-    .trip-head h1 {
-      margin: 0;
-      font-size: clamp(1.6rem, 3.6vw, 2.3rem);
-    }
-    .trip-meta {
-      margin: 4px 0 0;
+    .toolbar-hint {
+      font-size: 0.7rem;
+      letter-spacing: 0.08em;
       color: var(--muted);
-      font-size: 0.9rem;
     }
-    .trip-desc {
-      margin: 8px 0 0;
-      font-size: 0.92rem;
+    .view-tabs {
+      display: flex;
+      align-items: center;
+      gap: 20px;
     }
-    .layout-switch {
-      display: inline-flex;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 3px;
-      background: var(--surface);
+
+    .series-pager {
+      margin-top: clamp(64px, 8vw, 112px);
+      padding-top: 32px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
     }
-    .sw-btn {
-      padding: 5px 12px;
-      border: none;
-      border-radius: 999px;
-      background: transparent;
-      color: var(--text);
-      font-size: 0.82rem;
-      cursor: pointer;
+    .pager-link {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
-    .sw-btn.active {
-      background: var(--accent);
-      color: var(--accent-text);
+    .pager-link.next {
+      text-align: right;
+      align-items: flex-end;
+    }
+    .pager-title {
+      font-size: clamp(1.25rem, 2.6vw, 1.9rem);
+      transition: color 0.2s ease;
+    }
+    .pager-link:hover .pager-title {
+      color: var(--accent);
+    }
+
+    @media (max-width: 860px) {
+      .dossier-head {
+        grid-template-columns: 1fr;
+      }
+      .series-pager {
+        grid-template-columns: 1fr;
+      }
+      .pager-link.next {
+        text-align: left;
+        align-items: flex-start;
+      }
     }
   </style>
 </BaseLayout>

@@ -1,4 +1,4 @@
-name: Deploy Astro to GitHub Pages
+name: Deploy Edison Dai Archive to GitHub Pages
 
 on:
   push:
@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4 # 版本標籤可依 GitHub 官方最新範本微調
+        uses: actions/checkout@v4 # 版本標籤可依 GitHub 官方最新範本確認
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -40,7 +40,7 @@ jobs:
             astro-${{ runner.os }}-
 
       - name: Install dependencies
-        # 請先在本機執行 npm install 產生 package-lock.json 並一併 commit
+        # 請先於本機執行 npm install 產生 package-lock.json 並一併 commit
         run: npm ci
 
       - name: Build site
