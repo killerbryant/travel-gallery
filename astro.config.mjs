@@ -2,7 +2,7 @@ import { defineConfig } from 'astro/config';
 
 export default defineConfig({
   // TODO: 改成你的 GitHub Pages 網域（結尾不要加斜線）
-  site: 'https://YOUR_USERNAME.github.io',
+  site: 'https://killerbryant.github.io',
 
   // TODO: 若 Repo 是子站（例如 travel-gallery），請保留並改成 '/你的Repo名稱'
   // 若 Repo 名稱就是 'YOUR_USERNAME.github.io'（個人主站），請刪除或註解下面這一行
