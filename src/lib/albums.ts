@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import exifr from 'exifr';
 import type { ImageMetadata } from 'astro';
@@ -75,7 +76,8 @@ function formatShutter(sec: number): string {
 async function readExifNote(globPath: string): Promise<string> {
   try {
     const absPath = path.join(process.cwd(), ...globPath.replace(/^\//, '').split('/'));
-    const exif = await exifr.parse(absPath, {
+    const buffer = await readFile(absPath);
+    const exif = await exifr.parse(buffer, {
       pick: ['FocalLength', 'FNumber', 'ExposureTime', 'ISO', 'ISOSpeedRatings'],
       gps: false,
     });
