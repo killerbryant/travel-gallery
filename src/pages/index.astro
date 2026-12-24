@@ -1,15 +1,130 @@
 ---
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SocialIcons from '../components/SocialIcons.astro';
 import heroImg from '../assets/studio/hero.jpg';
-import { getAlbums } from '../lib/albums';
+import { getAlbums, getPortraits, type Album, type PhotoItem } from '../lib/albums';
 import { LICENSING_SCOPE, SITE_INFO } from '../lib/config';
 
-const albums = await getAlbums();
-const featuredAlbums = albums.filter((a) => a.featured);
-const displayAlbums = featuredAlbums.length > 0 ? featuredAlbums : albums;
-const previewPhotos = albums.flatMap((a) => a.photos).slice(0, 6);
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+
+const albums = await getAlbums();
+const portraitAlbums = await getPortraits();
+
+const featuredTrips = albums.filter((a) => a.featured);
+const tripPool = featuredTrips.length > 0 ? featuredTrips : albums;
+
+const featuredPortraits = portraitAlbums.filter((a) => a.featured);
+const portraitPool = featuredPortraits.length > 0 ? featuredPortraits : portraitAlbums;
+
+type SeriesCategory = 'trip' | 'portrait';
+
+interface FeaturedEntry {
+  key: string;
+  category: SeriesCategory;
+  categoryLabel: string;
+  codeLabel: string;
+  ctaLabel: string;
+  href: string;
+  album: Album;
+}
+
+const combinedPool: FeaturedEntry[] = [
+  ...tripPool.map((album) => ({
+    key: `trip:${album.slug}`,
+    category: 'trip' as const,
+    categoryLabel: '光影典藏',
+    codeLabel: 'REF PREFIX',
+    ctaLabel: '欣賞光影典藏系列',
+    href: `${base}/trips/${album.slug}/`,
+    album,
+  })),
+  ...portraitPool.map((album) => ({
+    key: `portrait:${album.slug}`,
+    category: 'portrait' as const,
+    categoryLabel: '光影拾人',
+    codeLabel: 'SERIES CODE',
+    ctaLabel: '欣賞光影拾人系列',
+    href: `${base}/portraits/?series=${encodeURIComponent(album.slug)}`,
+    album,
+  })),
+];
+
+const configuredLimit = Number(SITE_INFO.featuredDisplayCount ?? 1);
+const effectiveLimit =
+  configuredLimit > 0 ? Math.min(configuredLimit, combinedPool.length) : combinedPool.length;
+const initialCountLabel =
+  effectiveLimit < combinedPool.length
+    ? `${String(effectiveLimit).padStart(2, '0')} / ${String(combinedPool.length).padStart(2, '0')} SERIES`
+    : `${String(combinedPool.length).padStart(2, '0')} SERIES`;
+
+// 為每組系列建立封面候選池（優先挑選橫幅以貼合 3:2 版框，上限 12 張均勻取樣）
+const MAX_COVER_CANDIDATES = 12;
+const COVER_WIDTHS = [640, 960, 1280];
+
+function pickCoverCandidates(photos: PhotoItem[]): PhotoItem[] {
+  const landscape = photos.filter((p) => p.orientation === 'landscape');
+  const squareOrLand = photos.filter((p) => p.orientation !== 'portrait');
+  const source = landscape.length > 0 ? landscape : squareOrLand.length > 0 ? squareOrLand : photos;
+  if (source.length <= MAX_COVER_CANDIDATES) return source;
+  const picked: PhotoItem[] = [];
+  for (let i = 0; i < MAX_COVER_CANDIDATES; i++) {
+    const idx = Math.floor((i * source.length) / MAX_COVER_CANDIDATES);
+    picked.push(source[idx]);
+  }
+  return picked;
+}
+
+const coverPoolMap: Record<
+  string,
+  { key: string; src: string; srcset: string; alt: string; w: number; h: number }[]
+> = {};
+const initialCoverMap = new Map<string, PhotoItem>();
+
+for (const entry of combinedPool) {
+  const { key, album } = entry;
+  const candidates = pickCoverCandidates(album.photos);
+  initialCoverMap.set(key, candidates[0] ?? album.photos[0]);
+
+  const variants = await Promise.all(
+    candidates.map(async (photo) => {
+      const uniqueWidths = Array.from(
+        new Set(COVER_WIDTHS.map((w) => Math.min(photo.width, w)))
+      ).sort((a, b) => a - b);
+
+      const generated = await Promise.all(
+        uniqueWidths.map(async (w) => {
+          const out = await getImage({
+            src: photo.src,
+            width: w,
+            format: 'webp',
+            quality: 84,
+          });
+          return { src: out.src, width: w };
+        })
+      );
+
+      const largest = generated[generated.length - 1];
+      return {
+        key: photo.fileName,
+        src: largest.src,
+        srcset: generated.map((g) => `${g.src} ${g.width}w`).join(', '),
+        alt: `${album.title} — ${photo.title}`,
+        w: photo.width,
+        h: photo.height,
+      };
+    })
+  );
+
+  coverPoolMap[key] = variants;
+}
+
+const featuredShufflePayload = JSON.stringify({
+  limit: configuredLimit > 0 ? configuredLimit : 0,
+  covers: coverPoolMap,
+}).replace(/</g, '\u003c');
+
+const previewPhotos = albums.flatMap((a) => a.photos).slice(0, 6);
 ---
 
 <BaseLayout title={SITE_INFO.title} description={SITE_INFO.description} overlayHeader={true}>
@@ -32,7 +147,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     <div class="container hero-content">
       <div class="hero-frame corner-frame">
         <span class="hero-eyebrow">{SITE_INFO.heroEyebrow}</span>
-        <h1 class="serif hero-title">{SITE_INFO.heroHeadline}</h1>
+        <h1 class="serif hero-title">
+          {SITE_INFO.heroHeadlineLines.map((line) => (
+            <span class="hero-line">{line}</span>
+          ))}
+        </h1>
         <p class="hero-sub">{SITE_INFO.heroSubheadline}</p>
 
         <div class="hero-cta">
@@ -48,72 +167,299 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     </div>
   </section>
 
-  <!-- 2. Selected Travel Dispatches -->
-  <section id="selected-series" class="container section-block" aria-label="精選旅拍系列">
+  <!-- 2. Featured Series (Randomly Picked from 光影拾人 or 光影典藏 Every Visit) -->
+  <section id="selected-series" class="container section-block" aria-label="精選系列">
     <div class="section-label">
       <span class="section-label-left">
         <span class="num">01</span>
-        <span>精選旅拍系列 · SELECTED DISPATCHES</span>
+        <span>精選系列 · FEATURED SERIES</span>
       </span>
-      <span class="mono">{String(displayAlbums.length).padStart(2, '0')} SERIES</span>
+      <span class="mono" id="seriesCountLabel">{initialCountLabel}</span>
     </div>
 
-    {displayAlbums.length === 0 ? (
+    {combinedPool.length === 0 ? (
       <div class="empty-box">
-        <p>尚未偵測到旅拍照片。請於 <code>src/assets/trips/資料夾名稱/</code> 放入圖片後重新啟動。</p>
+        <p>尚未偵測到作品系列。請於 <code>src/assets/trips/</code> 或 <code>src/assets/portraits/</code> 放入系列資料夾後重新啟動。</p>
       </div>
     ) : (
-      <div class="series-list">
-        {displayAlbums.map((album, idx) => (
-          <article class:list={['series-row', { 'is-reversed': idx % 2 === 1 }]}>
-            <a href={`${base}/trips/${album.slug}/`} class="series-media corner-frame">
-              <Image
-                src={album.cover}
-                widths={[640, 960, 1280]}
-                sizes="(max-width: 900px) 100vw, 58vw"
-                format="webp"
-                quality={84}
-                alt={album.title}
-                loading={idx === 0 ? 'eager' : 'lazy'}
-              />
-            </a>
+      <>
+        <div class="series-list" id="featuredSeriesList">
+          {combinedPool.map((entry, idx) => {
+            const { key, category, categoryLabel, codeLabel, ctaLabel, href, album } = entry;
+            const initialCover = initialCoverMap.get(key);
+            return (
+              <article
+                class:list={['series-row', { 'is-reversed': idx % 2 === 1 }]}
+                data-key={key}
+                data-category={category}
+                data-slug={album.slug}
+                data-title={album.title}
+                hidden={idx >= effectiveLimit}
+              >
+                <a href={href} class="series-media corner-frame">
+                  <Image
+                    src={initialCover ? initialCover.src : album.cover}
+                    widths={[640, 960, 1280]}
+                    sizes="(max-width: 900px) 100vw, 58vw"
+                    format="webp"
+                    quality={84}
+                    alt={initialCover ? `${album.title} — ${initialCover.title}` : album.title}
+                    loading="lazy"
+                  />
+                </a>
 
-            <div class="series-info">
-              <span class="series-num serif">{album.seriesNumber}</span>
-              <p class="eyebrow">{[album.location, album.date].filter(Boolean).join(' · ')}</p>
-              <h2 class="serif series-title">
-                <a href={`${base}/trips/${album.slug}/`}>{album.title}</a>
-              </h2>
-              {album.description && <p class="series-desc">{album.description}</p>}
+                <div class="series-info">
+                  <span class="series-num serif">{String(idx + 1).padStart(2, '0')}</span>
+                  <p class="eyebrow">
+                    {[categoryLabel, album.location, album.date].filter(Boolean).join(' · ')}
+                  </p>
+                  <h2 class="serif series-title">
+                    <a href={href}>{album.title}</a>
+                  </h2>
+                  {album.description && <p class="series-desc">{album.description}</p>}
 
-              <dl class="series-meta">
-                <div>
-                  <dt>REF PREFIX</dt>
-                  <dd class="mono">ED-{album.refPrefix}</dd>
+                  <dl class="series-meta">
+                    <div>
+                      <dt>COLLECTION</dt>
+                      <dd>{categoryLabel}</dd>
+                    </div>
+                    <div>
+                      <dt>{codeLabel}</dt>
+                      <dd class="mono">ED-{album.refPrefix}</dd>
+                    </div>
+                    <div>
+                      <dt>PLATES</dt>
+                      <dd class="mono">{String(album.photos.length).padStart(2, '0')} FRAMES</dd>
+                    </div>
+                  </dl>
+
+                  <a href={href} class="link-underline">
+                    {ctaLabel} <span aria-hidden="true">→</span>
+                  </a>
                 </div>
-                <div>
-                  <dt>PLATES</dt>
-                  <dd class="mono">{String(album.photos.length).padStart(2, '0')} FRAMES</dd>
-                </div>
-              </dl>
+              </article>
+            );
+          })}
+        </div>
 
-              <a href={`${base}/trips/${album.slug}/`} class="link-underline">
-                檢視系列與編號 <span aria-hidden="true">→</span>
-              </a>
-            </div>
-          </article>
-        ))}
-      </div>
+        <script
+          type="application/json"
+          id="featuredSeriesPool"
+          set:html={featuredShufflePayload}
+        />
+
+        <script is:inline>
+          (function () {
+            var list = document.getElementById('featuredSeriesList');
+            var poolEl = document.getElementById('featuredSeriesPool');
+            if (!list || !poolEl) return;
+
+            var payload;
+            try {
+              payload = JSON.parse(poolEl.textContent || '{}');
+            } catch (e) {
+              return;
+            }
+
+            var rows = Array.prototype.slice.call(list.querySelectorAll('.series-row'));
+            var total = rows.length;
+            if (total === 0) return;
+
+            var rawLimit = Number(payload.limit);
+            var limit = rawLimit > 0 ? Math.min(rawLimit, total) : total;
+            var coversMap = payload.covers || {};
+            var STORAGE_KEY = 'edison-dai-featured-state-v17';
+
+            var prev = { order: '', setKey: '', lastCat: '', covers: {} };
+            try {
+              var saved = localStorage.getItem(STORAGE_KEY);
+              if (saved) {
+                var parsed = JSON.parse(saved);
+                if (parsed && typeof parsed === 'object') {
+                  prev.order = typeof parsed.order === 'string' ? parsed.order : '';
+                  prev.setKey = typeof parsed.setKey === 'string' ? parsed.setKey : '';
+                  prev.lastCat = typeof parsed.lastCat === 'string' ? parsed.lastCat : '';
+                  prev.covers = parsed.covers && typeof parsed.covers === 'object' ? parsed.covers : {};
+                }
+              }
+            } catch (e) {}
+
+            function shuffle(arr) {
+              var copy = arr.slice();
+              for (var i = copy.length - 1; i > 0; i--) {
+                var j = Math.floor(Math.random() * (i + 1));
+                var tmp = copy[i];
+                copy[i] = copy[j];
+                copy[j] = tmp;
+              }
+              return copy;
+            }
+
+            function keyOf(el) {
+              return el.getAttribute('data-key') || '';
+            }
+
+            function catOf(el) {
+              return el.getAttribute('data-category') || '';
+            }
+
+            function orderKeyOf(arr) {
+              return arr.map(keyOf).join('|');
+            }
+
+            function setKeyOf(arr) {
+              return arr.map(keyOf).sort().join('|');
+            }
+
+            var chosen = [];
+            var ordered = [];
+
+            if (limit === 1) {
+              // 每次從「光影拾人」或「光影典藏」中隨機挑 1 個系列，且不與上次重複、兩大分類機會均等
+              var candidatePool = rows.filter(function (el) {
+                return keyOf(el) !== prev.order;
+              });
+              if (candidatePool.length === 0) candidatePool = rows.slice();
+
+              var byCat = {};
+              for (var cIdx = 0; cIdx < candidatePool.length; cIdx++) {
+                var c = catOf(candidatePool[cIdx]);
+                if (!byCat[c]) byCat[c] = [];
+                byCat[c].push(candidatePool[cIdx]);
+              }
+              var cats = Object.keys(byCat);
+              var pickedRow;
+              if (cats.length > 0) {
+                var chosenCat = cats[Math.floor(Math.random() * cats.length)];
+                var catRows = byCat[chosenCat];
+                pickedRow = catRows[Math.floor(Math.random() * catRows.length)];
+              } else {
+                pickedRow = candidatePool[Math.floor(Math.random() * candidatePool.length)];
+              }
+
+              chosen = [pickedRow];
+              var others = shuffle(rows.filter(function (el) { return el !== pickedRow; }));
+              ordered = [pickedRow].concat(others);
+            } else {
+              ordered = shuffle(rows);
+              chosen = ordered.slice(0, limit);
+
+              if (total > 1) {
+                var attempt;
+                if (limit < total && prev.setKey) {
+                  for (attempt = 0; attempt < 12; attempt++) {
+                    var candSet = shuffle(rows);
+                    var candPick = candSet.slice(0, limit);
+                    if (setKeyOf(candPick) !== prev.setKey) {
+                      ordered = candSet;
+                      chosen = candPick;
+                      break;
+                    }
+                  }
+                }
+                if (orderKeyOf(chosen) === prev.order) {
+                  for (attempt = 0; attempt < 12; attempt++) {
+                    var cand = shuffle(rows);
+                    var pick = cand.slice(0, limit);
+                    if (orderKeyOf(pick) !== prev.order) {
+                      ordered = cand;
+                      chosen = pick;
+                      break;
+                    }
+                  }
+                  if (orderKeyOf(chosen) === prev.order) {
+                    if (limit < total) {
+                      ordered = rows.slice().reverse();
+                      chosen = ordered.slice(0, limit);
+                    } else if (chosen.length >= 2) {
+                      chosen = chosen.slice().reverse();
+                      ordered = chosen;
+                    }
+                  }
+                }
+              }
+            }
+
+            var rest = ordered.slice(limit);
+            var nextCovers = {};
+            var pad2 = function (n) { return n < 10 ? '0' + n : String(n); };
+
+            for (var idx = 0; idx < chosen.length; idx++) {
+              var row = chosen[idx];
+              var entryKey = keyOf(row);
+              row.hidden = false;
+              row.classList.toggle('is-reversed', idx % 2 === 1);
+
+              var numEl = row.querySelector('.series-num');
+              if (numEl) numEl.textContent = pad2(idx + 1);
+
+              var pool = Array.isArray(coversMap[entryKey]) ? coversMap[entryKey] : [];
+              var img = row.querySelector('.series-media img');
+              if (pool.length > 0 && img) {
+                var prevCoverKey = prev.covers[entryKey] || '';
+                var pickPool = pool;
+                if (pool.length >= 2 && prevCoverKey) {
+                  var filtered = pool.filter(function (c) { return c.key !== prevCoverKey; });
+                  if (filtered.length > 0) pickPool = filtered;
+                }
+                var pickedCover = pickPool[Math.floor(Math.random() * pickPool.length)];
+                nextCovers[entryKey] = pickedCover.key;
+
+                img.setAttribute('src', pickedCover.src);
+                if (pickedCover.srcset) {
+                  img.setAttribute('srcset', pickedCover.srcset);
+                } else {
+                  img.removeAttribute('srcset');
+                }
+                if (pickedCover.alt) img.setAttribute('alt', pickedCover.alt);
+                if (pickedCover.w) img.setAttribute('width', String(pickedCover.w));
+                if (pickedCover.h) img.setAttribute('height', String(pickedCover.h));
+              }
+
+              if (img) {
+                img.setAttribute('loading', idx === 0 ? 'eager' : 'lazy');
+              }
+
+              list.appendChild(row);
+            }
+
+            for (var rIdx = 0; rIdx < rest.length; rIdx++) {
+              rest[rIdx].hidden = true;
+              list.appendChild(rest[rIdx]);
+            }
+
+            var labelEl = document.getElementById('seriesCountLabel');
+            if (labelEl) {
+              labelEl.textContent =
+                limit < total
+                  ? pad2(limit) + ' / ' + pad2(total) + ' SERIES'
+                  : pad2(total) + ' SERIES';
+            }
+
+            try {
+              localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify({
+                  order: orderKeyOf(chosen),
+                  setKey: setKeyOf(chosen),
+                  lastCat: chosen.length > 0 ? catOf(chosen[0]) : '',
+                  covers: nextCovers,
+                })
+              );
+            } catch (e) {}
+          })();
+        </script>
+      </>
     )}
   </section>
 
   <!-- 3. Contact Sheet Preview -->
   {previewPhotos.length > 0 && (
-    <section class="container section-block" aria-label="影像典藏索引">
+    <section class="container section-block" aria-label="光影典藏">
       <div class="section-label">
         <span class="section-label-left">
           <span class="num">02</span>
-          <span>影像典藏索引 · CONTACT SHEET</span>
+          <span>光影典藏 · CONTACT SHEET</span>
         </span>
         <span class="mono">{String(albums.reduce((s, a) => s + a.photos.length, 0)).padStart(2, '0')} FRAMES</span>
       </div>
@@ -142,7 +488,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
       <div class="strip-more">
         <a href={`${base}/all/`} class="link-underline">
-          進入完整影像典藏與索引清單 <span aria-hidden="true">→</span>
+          瀏覽完整光影典藏與索引清單 <span aria-hidden="true">→</span>
         </a>
       </div>
     </section>
@@ -178,7 +524,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       <p class="cta-sub">歡迎記下作品參考編號來信洽詢；本網站僅提供既有影像授權。</p>
       <div class="cta-actions">
         <a href={`${base}/licensing/#contact`} class="btn-solid">查看授權須知與流程</a>
-        <a href={`mailto:${SITE_INFO.email}`} class="btn-outline">{SITE_INFO.email}</a>
+      </div>
+      <div class="cta-socials">
+        <SocialIcons size="md" align="center" />
       </div>
     </div>
   </section>
@@ -220,7 +568,7 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       padding-bottom: clamp(48px, 7vw, 84px);
     }
     .hero-frame {
-      max-width: 760px;
+      max-width: min(920px, 100%);
       padding: clamp(22px, 3vw, 38px) clamp(20px, 3vw, 40px);
       border-left: 1px solid rgba(194, 160, 114, 0.35);
     }
@@ -233,16 +581,28 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     }
     .hero-title {
       margin: 0;
-      font-size: clamp(2.15rem, 4.9vw, 4.15rem);
-      line-height: 1.2;
-      letter-spacing: 0.03em;
+      font-size: clamp(1.42rem, 4.3vw, 3.65rem);
+      line-height: 1.44;
+      letter-spacing: 0.06em;
       color: #f3f0e9;
+      text-wrap: balance;
+    }
+    .hero-line {
+      display: block;
+      white-space: nowrap;
+    }
+    @media (max-width: 340px) {
+      .hero-line {
+        white-space: normal;
+      }
     }
     .hero-sub {
-      margin: 18px 0 0;
-      font-size: 0.92rem;
+      margin: 20px 0 0;
+      font-size: 0.9rem;
       letter-spacing: 0.14em;
+      line-height: 1.75;
       color: rgba(235, 230, 221, 0.78);
+      text-wrap: balance;
     }
     .hero-cta {
       display: flex;
@@ -301,6 +661,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       flex-direction: column;
       gap: clamp(56px, 8vw, 112px);
     }
+    .series-row[hidden] {
+      display: none !important;
+    }
     .series-row {
       display: grid;
       grid-template-columns: 1.35fr 0.9fr;
@@ -329,6 +692,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       height: 100%;
       object-fit: cover;
       transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .series-row[data-category='portrait'] .series-media :global(img) {
+      object-position: center 20%;
     }
     .series-media:hover :global(img) {
       transform: scale(1.03);
@@ -477,7 +843,8 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       margin: 14px auto 12px;
       max-width: 24ch;
       font-size: clamp(1.7rem, 3.6vw, 2.75rem);
-      line-height: 1.3;
+      line-height: 1.35;
+      text-wrap: balance;
     }
     .cta-sub {
       margin: 0;
@@ -491,6 +858,11 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
       justify-content: center;
       gap: 14px;
       margin-top: 32px;
+    }
+    .cta-socials {
+      display: flex;
+      justify-content: center;
+      margin-top: 24px;
     }
 
     @media (max-width: 1024px) {

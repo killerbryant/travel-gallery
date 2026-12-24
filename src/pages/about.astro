@@ -1,0 +1,232 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SocialIcons from '../components/SocialIcons.astro';
+import avatarImg from '../assets/studio/avatar.jpg';
+import { ABOUT_BIO, ABOUT_NOTES, SITE_INFO } from '../lib/config';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<BaseLayout
+  title={`光影自述｜${SITE_INFO.brandEn}`}
+  description="Edison Dai 個人簡介與創作隨筆，記錄旅途與人像中的靜默光影。"
+>
+  <section class="container about-hero">
+    <div class="avatar-col">
+      <div class="avatar-frame corner-frame">
+        <Image
+          src={avatarImg}
+          widths={[360, 640, 1000]}
+          sizes="(max-width: 820px) 72vw, 340px"
+          format="webp"
+          quality={88}
+          alt={`${SITE_INFO.brandEn} 正方形大頭照`}
+          loading="eager"
+        />
+      </div>
+      <p class="avatar-cap mono">EDISON DAI · {SITE_INFO.location.toUpperCase()}</p>
+    </div>
+
+    <div class="about-content">
+      <span class="eyebrow">ABOUT ME</span>
+      <h1 class="serif about-title">光影自述</h1>
+      <p class="about-name">
+        <span class="name-en">{SITE_INFO.brandEn}</span>
+        <span class="name-sep" aria-hidden="true">/</span>
+        <span class="name-sub">{SITE_INFO.brandSub}</span>
+      </p>
+
+      <div class="about-bio">
+        {ABOUT_BIO.map((para) => (
+          <p>{para}</p>
+        ))}
+      </div>
+
+      <div class="about-socials">
+        <SocialIcons size="md" />
+      </div>
+    </div>
+  </section>
+
+  <!-- 01. Creative Notes -->
+  <section class="container notes-section" aria-label="創作隨筆">
+    <div class="section-label">
+      <span class="section-label-left">
+        <span class="num">01</span>
+        <span>創作隨筆 · NOTES</span>
+      </span>
+    </div>
+
+    <div class="notes-grid">
+      {ABOUT_NOTES.map((note) => (
+        <article class="note-card">
+          <span class="note-roman serif">{note.roman}</span>
+          <h2 class="serif note-title">{note.title}</h2>
+          <span class="note-en">{note.titleEn}</span>
+          <p class="note-desc">{note.description}</p>
+        </article>
+      ))}
+    </div>
+  </section>
+
+  <!-- Quiet Cross-Links -->
+  <section class="container next-links" aria-label="延伸閱讀">
+    <a href={`${base}/all/`} class="link-underline">瀏覽光影典藏 <span aria-hidden="true">→</span></a>
+    <a href={`${base}/portraits/`} class="link-underline">瀏覽光影拾人 <span aria-hidden="true">→</span></a>
+    <a href={`${base}/licensing/`} class="link-underline">前往光影邀約 <span aria-hidden="true">→</span></a>
+  </section>
+
+  <style>
+    .about-hero {
+      padding-top: clamp(48px, 7vw, 96px);
+      display: grid;
+      grid-template-columns: minmax(240px, 340px) minmax(0, 1fr);
+      gap: clamp(32px, 6vw, 84px);
+      align-items: center;
+    }
+
+    .avatar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .avatar-frame {
+      width: 100%;
+      max-width: 340px;
+      aspect-ratio: 1 / 1;
+      padding: clamp(10px, 1.3vw, 16px);
+      background: var(--mat-bg);
+      border: 1px solid var(--border-strong);
+      overflow: hidden;
+    }
+    .avatar-frame :global(img) {
+      width: 100%;
+      height: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+    }
+    .avatar-cap {
+      margin: 0;
+      font-size: 0.66rem;
+      letter-spacing: 0.18em;
+      color: var(--muted);
+    }
+
+    .about-content {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+    }
+    .about-title {
+      margin: 10px 0 0;
+      font-size: clamp(2.2rem, 4.6vw, 3.6rem);
+      line-height: 1.18;
+      letter-spacing: 0.06em;
+    }
+    .about-name {
+      margin: 14px 0 0;
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 0.8rem;
+      letter-spacing: 0.18em;
+      color: var(--accent);
+    }
+    .name-sep {
+      color: var(--border-strong);
+    }
+    .name-sub {
+      color: var(--muted);
+      font-size: 0.68rem;
+    }
+
+    .about-bio {
+      margin-top: 26px;
+      max-width: 56ch;
+      color: var(--muted);
+      font-size: 0.96rem;
+      line-height: 1.95;
+    }
+    .about-bio p {
+      margin: 0 0 16px;
+    }
+    .about-bio p:last-child {
+      margin-bottom: 0;
+    }
+
+    .about-socials {
+      margin-top: 28px;
+    }
+
+    .notes-section {
+      margin-top: clamp(72px, 9vw, 120px);
+    }
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: clamp(20px, 3.5vw, 40px);
+    }
+    .note-card {
+      padding: 26px 24px 28px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-top: 2px solid var(--accent);
+    }
+    .note-roman {
+      font-size: 1.45rem;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .note-title {
+      margin: 14px 0 4px;
+      font-size: 1.4rem;
+      font-weight: 500;
+    }
+    .note-en {
+      display: block;
+      font-size: 0.63rem;
+      letter-spacing: 0.2em;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+    .note-desc {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--muted);
+      line-height: 1.85;
+    }
+
+    .next-links {
+      margin-top: clamp(48px, 6vw, 80px);
+      padding-top: 28px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 20px 36px;
+    }
+
+    @media (max-width: 900px) {
+      .notes-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    @media (max-width: 780px) {
+      .about-hero {
+        grid-template-columns: 1fr;
+        gap: 32px;
+      }
+      .avatar-col {
+        align-items: center;
+        width: 100%;
+      }
+      .avatar-frame {
+        max-width: 280px;
+      }
+    }
+  </style>
+</BaseLayout>

@@ -50,10 +50,10 @@ function getOrientation(width: number, height: number): Orientation {
   return 'square';
 }
 
-function derivePrefix(slug: string, custom?: string): string {
+function derivePrefix(slug: string, custom?: string, fallback = 'IMG'): string {
   if (custom && custom.trim()) return custom.trim().toUpperCase();
   const letters = slug.replace(/[^a-zA-Z]/g, '').toUpperCase();
-  return (letters.slice(0, 3) || 'IMG').padEnd(3, 'X');
+  return (letters.slice(0, 3) || fallback).padEnd(3, 'X');
 }
 
 function extractPhotoNumber(fileName: string, fallback: string): string {
@@ -73,10 +73,8 @@ function formatShutter(sec: number): string {
   return `1/${Math.round(1 / sec)}s`;
 }
 
-async function readExifNote(globPath: string): Promise<string> {
+async function readExifNote(buffer: Buffer): Promise<string> {
   try {
-    const absPath = path.join(process.cwd(), ...globPath.replace(/^\//, '').split('/'));
-    const buffer = await readFile(absPath);
     const exif = await exifr.parse(buffer, {
       pick: ['FocalLength', 'FNumber', 'ExposureTime', 'ISO', 'ISOSpeedRatings'],
       gps: false,
@@ -105,28 +103,36 @@ async function readExifNote(globPath: string): Promise<string> {
   }
 }
 
-export async function getAlbums(): Promise<Album[]> {
-  const imageModules = import.meta.glob<ImageMetadata>(
-    '/src/assets/trips/*/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}',
-    { eager: true, import: 'default' }
-  );
+interface BuildOptions {
+  rootDir: string;
+  imageModules: Record<string, ImageMetadata>;
+  metaModules: Record<string, TripMeta>;
+  defaultSlug: string;
+  defaultTitle: string;
+  defaultPrefix: string;
+}
 
-  const metaModules = import.meta.glob<TripMeta>(
-    '/src/assets/trips/*/meta.json',
-    { eager: true, import: 'default' }
-  );
+async function buildAlbums(options: BuildOptions): Promise<Album[]> {
+  const { rootDir, imageModules, metaModules, defaultSlug, defaultTitle, defaultPrefix } = options;
 
   const metaMap = new Map<string, TripMeta>();
   for (const [globPath, meta] of Object.entries(metaModules)) {
-    const parts = globPath.split('/');
-    const slug = parts[parts.length - 2];
+    const rel = globPath.replace(rootDir, '').replace(/^\//, '');
+    const parts = rel.split('/');
+    const slug = parts.length === 1 ? defaultSlug : parts[0];
     metaMap.set(slug, meta);
   }
 
   const grouped = new Map<string, { fileName: string; globPath: string; src: ImageMetadata }[]>();
+  const seenPaths = new Set<string>();
+
   for (const [globPath, img] of Object.entries(imageModules)) {
-    const parts = globPath.split('/');
-    const slug = parts[parts.length - 2];
+    if (seenPaths.has(globPath)) continue;
+    seenPaths.add(globPath);
+
+    const rel = globPath.replace(rootDir, '').replace(/^\//, '');
+    const parts = rel.split('/');
+    const slug = parts.length === 1 ? defaultSlug : parts[0];
     const fileName = parts[parts.length - 1];
     if (!grouped.has(slug)) grouped.set(slug, []);
     grouped.get(slug)!.push({ fileName, globPath, src: img });
@@ -138,46 +144,60 @@ export async function getAlbums(): Promise<Album[]> {
     if (rawPhotos.length === 0) continue;
 
     const meta = metaMap.get(slug) ?? {};
-    const tripTitle = meta.title ?? slug;
+    const tripTitle = meta.title ?? (slug === defaultSlug ? defaultTitle : slug);
     const tripDate = meta.date ?? '';
     const tripLocation = meta.location ?? '';
-    const refPrefix = derivePrefix(slug, meta.refPrefix);
+    const refPrefix = derivePrefix(
+      slug,
+      meta.refPrefix ?? (slug === defaultSlug ? defaultPrefix : undefined),
+      defaultPrefix
+    );
 
     rawPhotos.sort((a, b) =>
       a.fileName.localeCompare(b.fileName, undefined, { numeric: true })
     );
 
     const seenRefCodes = new Set<string>();
-    const photos: PhotoItem[] = await Promise.all(
-      rawPhotos.map(async ({ fileName, globPath, src }, idx) => {
-        const plateNumber = String(idx + 1).padStart(2, '0');
-        const photoNumber = extractPhotoNumber(fileName, plateNumber);
-        const displayTitle = `${refPrefix}${photoNumber}`; // 例如 KYO01183
-        const refCode = `ED-${refPrefix}-${photoNumber}`; // 例如 ED-KYO-01183
-        const note = await readExifNote(globPath);
+    const photos: PhotoItem[] = [];
 
-        if (seenRefCodes.has(refCode)) {
-          console.warn(`[albums] ${slug} 偵測到重複授權編號 ${refCode}（檔案：${fileName}），建議調整檔名編號避免重複。`);
-        }
-        seenRefCodes.add(refCode);
+    // 循序以 readFile 讀成 Buffer 再交給 exifr，避免 Node.js v26 FileHandle GC ERR_INVALID_STATE 並節省記憶體
+    for (let idx = 0; idx < rawPhotos.length; idx++) {
+      const { fileName, globPath, src } = rawPhotos[idx];
+      const plateNumber = String(idx + 1).padStart(2, '0');
+      const photoNumber = extractPhotoNumber(fileName, plateNumber);
+      const displayTitle = `${refPrefix}${photoNumber}`; // 例如 KYO01183 / PRT05101
+      const refCode = `ED-${refPrefix}-${photoNumber}`; // 例如 ED-KYO-01183 / ED-PRT-05101
 
-        return {
-          fileName,
-          plateNumber,
-          refCode,
-          src,
-          title: displayTitle,
-          note,
-          tripSlug: slug,
-          tripTitle,
-          tripLocation,
-          tripDate,
-          width: src.width,
-          height: src.height,
-          orientation: getOrientation(src.width, src.height),
-        };
-      })
-    );
+      let note = '';
+      try {
+        const absPath = path.join(process.cwd(), ...globPath.replace(/^\//, '').split('/'));
+        const buffer = await readFile(absPath);
+        note = await readExifNote(buffer);
+      } catch {
+        // 讀取失敗時維持空字串，避免中斷建置
+      }
+
+      if (seenRefCodes.has(refCode)) {
+        console.warn(`[albums] ${slug} 偵測到重複編號 ${refCode}（檔案：${fileName}），建議調整檔名編號避免重複。`);
+      }
+      seenRefCodes.add(refCode);
+
+      photos.push({
+        fileName,
+        plateNumber,
+        refCode,
+        src,
+        title: displayTitle,
+        note,
+        tripSlug: slug,
+        tripTitle,
+        tripLocation,
+        tripDate,
+        width: src.width,
+        height: src.height,
+        orientation: getOrientation(src.width, src.height),
+      });
+    }
 
     rawAlbums.push({
       slug,
@@ -201,6 +221,55 @@ export async function getAlbums(): Promise<Album[]> {
     ...item,
     seriesNumber: String(idx + 1).padStart(2, '0'),
   }));
+}
+
+export async function getAlbums(): Promise<Album[]> {
+  const imageModules = import.meta.glob<ImageMetadata>(
+    '/src/assets/trips/*/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}',
+    { eager: true, import: 'default' }
+  );
+  const metaModules = import.meta.glob<TripMeta>(
+    '/src/assets/trips/*/meta.json',
+    { eager: true, import: 'default' }
+  );
+
+  return buildAlbums({
+    rootDir: '/src/assets/trips/',
+    imageModules,
+    metaModules,
+    defaultSlug: 'trips',
+    defaultTitle: '旅拍精選',
+    defaultPrefix: 'IMG',
+  });
+}
+
+export async function getPortraits(): Promise<Album[]> {
+  // 同時支援子資料夾系列（src/assets/portraits/<系列>/*.jpg）與直接放在 portraits/ 根層的圖片
+  const nestedImages = import.meta.glob<ImageMetadata>(
+    '/src/assets/portraits/*/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}',
+    { eager: true, import: 'default' }
+  );
+  const rootImages = import.meta.glob<ImageMetadata>(
+    '/src/assets/portraits/*.{jpg,jpeg,png,webp,JPG,JPEG,PNG,WEBP}',
+    { eager: true, import: 'default' }
+  );
+  const nestedMeta = import.meta.glob<TripMeta>(
+    '/src/assets/portraits/*/meta.json',
+    { eager: true, import: 'default' }
+  );
+  const rootMeta = import.meta.glob<TripMeta>(
+    '/src/assets/portraits/meta.json',
+    { eager: true, import: 'default' }
+  );
+
+  return buildAlbums({
+    rootDir: '/src/assets/portraits/',
+    imageModules: { ...nestedImages, ...rootImages },
+    metaModules: { ...nestedMeta, ...rootMeta },
+    defaultSlug: 'portraits',
+    defaultTitle: '人像精選',
+    defaultPrefix: 'PRT',
+  });
 }
 
 export function getOrientationLabel(orientation: Orientation): string {

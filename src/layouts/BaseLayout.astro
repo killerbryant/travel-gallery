@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import SettingsDrawer from '../components/SettingsDrawer.astro';
+import SocialIcons from '../components/SocialIcons.astro';
 import { DEFAULT_SETTINGS, SITE_INFO } from '../lib/config';
 
 interface Props {
@@ -21,7 +22,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 const norm = (p: string) => p.replace(/\/+$/, '') || '/';
 const cur = norm(Astro.url.pathname);
 const isHome = cur === norm(base || '/');
+const isPortraits = cur === norm(`${base}/portraits`) || cur.startsWith(`${base}/portraits/`);
 const isAll = cur === norm(`${base}/all`);
+const isAbout = cur === norm(`${base}/about`);
 const isLicensing = cur === norm(`${base}/licensing`);
 const isSeries = cur.startsWith(`${base}/trips/`);
 ---
@@ -85,8 +88,10 @@ const isSeries = cur.startsWith(`${base}/trips/`);
 
         <nav class="site-nav" aria-label="主導覽">
           <a href={`${base}/`} class:list={['nav-link', { active: isHome || isSeries }]}>精選系列</a>
-          <a href={`${base}/all/`} class:list={['nav-link', { active: isAll }]}>影像典藏</a>
-          <a href={`${base}/licensing/`} class:list={['nav-link', { active: isLicensing }]}>影像授權</a>
+          <a href={`${base}/portraits/`} class:list={['nav-link', { active: isPortraits }]}>光影拾人</a>
+          <a href={`${base}/all/`} class:list={['nav-link', { active: isAll }]}>光影典藏</a>
+          <a href={`${base}/about/`} class:list={['nav-link', { active: isAbout }]}>光影自述</a>
+          <a href={`${base}/licensing/`} class:list={['nav-link', { active: isLicensing }]}>光影邀約</a>
         </nav>
 
         <div class="header-actions">
@@ -128,8 +133,10 @@ const isSeries = cur.startsWith(`${base}/trips/`);
       <!-- 行動版展開選單 -->
       <div id="mobileNav" class="mobile-nav" hidden>
         <a href={`${base}/`} class:list={['m-link', { active: isHome || isSeries }]}>精選系列</a>
-        <a href={`${base}/all/`} class:list={['m-link', { active: isAll }]}>影像典藏</a>
-        <a href={`${base}/licensing/`} class:list={['m-link', { active: isLicensing }]}>影像授權</a>
+        <a href={`${base}/portraits/`} class:list={['m-link', { active: isPortraits }]}>光影拾人</a>
+        <a href={`${base}/all/`} class:list={['m-link', { active: isAll }]}>光影典藏</a>
+        <a href={`${base}/about/`} class:list={['m-link', { active: isAbout }]}>光影自述</a>
+        <a href={`${base}/licensing/`} class:list={['m-link', { active: isLicensing }]}>光影邀約</a>
         {SITE_INFO.showSettingsButton && (
           <button type="button" class="m-link m-btn js-open-settings">版面設定</button>
         )}
@@ -150,22 +157,19 @@ const isSeries = cur.startsWith(`${base}/trips/`);
         <div class="footer-col">
           <span class="footer-heading">INDEX</span>
           <a href={`${base}/`}>精選系列</a>
-          <a href={`${base}/all/`}>影像典藏</a>
-          <a href={`${base}/licensing/`}>影像授權</a>
+          <a href={`${base}/portraits/`}>光影拾人</a>
+          <a href={`${base}/all/`}>光影典藏</a>
+          <a href={`${base}/about/`}>光影自述</a>
+          <a href={`${base}/licensing/`}>光影邀約</a>
           {SITE_INFO.showSettingsButton && (
             <button type="button" class="footer-link-btn js-open-settings">版面設定</button>
           )}
         </div>
 
         <div class="footer-col">
-          <span class="footer-heading">LICENSING &amp; SOCIAL</span>
-          <a href={`mailto:${SITE_INFO.email}`}>{SITE_INFO.email}</a>
-          <div class="footer-socials">
-            {SITE_INFO.socials.map((s) => (
-              <a href={s.url} target="_blank" rel="noopener noreferrer">
-                {s.label} <span class="mono">{s.handle}</span>
-              </a>
-            ))}
+          <span class="footer-heading">CONNECT</span>
+          <div class="footer-social-icons">
+            <SocialIcons size="sm" />
           </div>
         </div>
       </div>
@@ -244,13 +248,13 @@ const isSeries = cur.startsWith(`${base}/trips/`);
         const isProtectedImg = (target: EventTarget | null) =>
           target instanceof HTMLImageElement &&
           Boolean(
-            target.closest('.photo-card, .lightbox, .index-thumb, .series-media, .hero-bg')
+            target.closest('.photo-card, .lightbox, .index-thumb, .series-media, .hero-bg, .avatar-frame')
           );
 
         document.addEventListener('contextmenu', (e) => {
           if (isProtectedImg(e.target)) {
             e.preventDefault();
-            showToast('© Edison Dai · 旅拍影像授權請洽 killerbryant@gmail.com');
+            showToast('© Edison Dai · 未經授權請勿轉載（旅拍授權請至「光影邀約」洽詢）');
           }
         });
         document.addEventListener('dragstart', (e) => {
@@ -506,17 +510,8 @@ const isSeries = cur.startsWith(`${base}/trips/`);
         font-size: 0.85rem;
         cursor: pointer;
       }
-      .footer-socials {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-        margin-top: 6px;
-        font-size: 0.8rem;
-        color: var(--muted);
-      }
-      .footer-socials .mono {
-        font-size: 0.74rem;
-        opacity: 0.85;
+      .footer-social-icons {
+        margin-top: 4px;
       }
       .footer-bottom {
         border-top: 1px solid var(--border);
@@ -529,7 +524,7 @@ const isSeries = cur.startsWith(`${base}/trips/`);
         margin: 0;
       }
 
-      @media (max-width: 820px) {
+      @media (max-width: 1040px) {
         .site-nav,
         .text-action {
           display: none;

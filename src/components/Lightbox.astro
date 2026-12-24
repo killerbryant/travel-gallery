@@ -112,9 +112,13 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
     if (metaBox) metaBox.hidden = !showInfo;
 
     if (licenseLink) {
-      const baseHref = licenseLink.dataset.baseHref || '/licensing/';
-      const query = refCode ? `?ref=${encodeURIComponent(refCode)}` : '';
-      licenseLink.href = `${baseHref}${query}#contact`;
+      const isLicensable = btn.dataset.licensable !== 'false';
+      licenseLink.hidden = !isLicensable;
+      if (isLicensable) {
+        const baseHref = licenseLink.dataset.baseHref || '/licensing/';
+        const query = refCode ? `?ref=${encodeURIComponent(refCode)}` : '';
+        licenseLink.href = `${baseHref}${query}#contact`;
+      }
     }
 
     const prevIdx = (currentIndex - 1 + currentList.length) % currentList.length;
@@ -385,6 +389,9 @@ const base = import.meta.env.BASE_URL.replace(/\/$/, '');
   .lb-note {
     font-size: 0.72rem;
     color: rgba(235, 230, 221, 0.64);
+  }
+  .lb-license[hidden] {
+    display: none;
   }
   .lb-license {
     font-size: 0.74rem;

@@ -123,7 +123,9 @@
     root.style.setProperty('--radius', `${next.radius}px`);
 
     document.querySelectorAll<HTMLElement>('.photo-wall').forEach((wall) => {
-      wall.setAttribute('data-layout', next.layout);
+      if (wall.dataset.ownLayout !== 'true') {
+        wall.setAttribute('data-layout', next.layout);
+      }
       wall.setAttribute('data-caption', next.captionMode);
     });
 

@@ -25,27 +25,55 @@ const items = await Promise.all(
 );
 ---
 
-<BaseLayout title={`影像典藏｜${SITE_INFO.brandEn}`} description="跨系列瀏覽、依比例篩選或透過授權編號索引清單檢視全部旅拍影像">
+<BaseLayout title={`光影典藏｜${SITE_INFO.brandEn}`} description="跨系列瀏覽、依比例篩選或透過授權編號索引清單檢視全部旅拍影像">
   <section class="container archive-head">
     <span class="eyebrow">LICENSING ARCHIVE</span>
     <div class="archive-title-row">
-      <h1 class="serif">影像典藏</h1>
+      <h1 class="serif">光影典藏</h1>
       <span class="archive-count mono" id="visibleCount">
         {String(items.length).padStart(2, '0')} / {String(items.length).padStart(2, '0')} FRAMES
       </span>
     </div>
 
-    <div class="filter-panel">
-      <div class="filter-group" role="group" aria-label="依系列篩選">
-        <button type="button" class="tab-btn active js-trip-btn" data-trip="all">全部系列</button>
-        {albums.map((album) => (
-          <button type="button" class="tab-btn js-trip-btn" data-trip={album.slug}>
-            {album.title}
-          </button>
-        ))}
+    <div class="filter-stack">
+      <div class="filter-panel filter-panel-top" id="seriesFilterPanel">
+        <div class="series-scroll-wrap">
+          <button
+            type="button"
+            class="scroll-arrow prev"
+            id="seriesScrollPrev"
+            aria-label="向左滑動系列"
+            hidden
+          >‹</button>
+          <div
+            class="filter-group series-scroll-track"
+            id="seriesScrollTrack"
+            role="group"
+            aria-label="依系列篩選"
+          >
+            <button type="button" class="tab-btn active js-trip-btn" data-trip="all">全部系列</button>
+            {albums.map((album) => (
+              <button type="button" class="tab-btn js-trip-btn" data-trip={album.slug}>
+                {album.title}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            class="scroll-arrow next"
+            id="seriesScrollNext"
+            aria-label="向右滑動系列"
+            hidden
+          >›</button>
+        </div>
+
+        <div class="filter-group view-switch-group" role="group" aria-label="檢視方式">
+          <button type="button" class="tab-btn active js-view-btn" data-view="wall">圖牆</button>
+          <button type="button" class="tab-btn js-view-btn" data-view="index">索引清單</button>
+        </div>
       </div>
 
-      <div class="right-controls">
+      <div class="filter-panel filter-panel-sub">
         <div class="filter-group" role="group" aria-label="依比例方向篩選">
           <button type="button" class="tab-btn active js-orient-btn" data-orient="all">全部比例</button>
           <button type="button" class="tab-btn js-orient-btn" data-orient="landscape">橫幅</button>
@@ -53,30 +81,32 @@ const items = await Promise.all(
           <button type="button" class="tab-btn js-orient-btn" data-orient="square">方形</button>
         </div>
 
-        <span class="sep-v" aria-hidden="true"></span>
-
-        <div class="filter-group" role="group" aria-label="檢視方式">
-          <button type="button" class="tab-btn active js-view-btn" data-view="wall">圖牆</button>
-          <button type="button" class="tab-btn js-view-btn" data-view="index">索引清單</button>
+        <div class="filter-group" id="layoutSwitchGroup" role="group" aria-label="切換版面模式">
+          <button type="button" class="tab-btn js-a-layout-btn" data-mode="justified">等高畫廊</button>
+          <button type="button" class="tab-btn js-a-layout-btn" data-mode="masonry">瀑布流</button>
+          <button type="button" class="tab-btn js-a-layout-btn" data-mode="grid">裝裱齊平</button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- View 1: Visual Wall -->
+  <!-- View 1: Visual Wall (Uncropped Gallery Modes matching 光影拾人) -->
   <section class="container" id="wallSection">
     <div
       id="allPhotoWall"
-      class="photo-wall"
-      data-layout={DEFAULT_SETTINGS.layout}
+      class="photo-wall archive-wall"
+      data-layout="justified"
+      data-own-layout="true"
       data-caption={DEFAULT_SETTINGS.captionMode}
-      aria-label="全部旅拍圖牆"
+      aria-label="光影典藏圖牆"
     >
       {items.map((item, idx) => (
         <div
           class="photo-item js-filterable"
           data-trip={item.tripSlug}
           data-orient={item.orientation}
+          data-img-w={item.width}
+          data-img-h={item.height}
         >
           <button
             type="button"
@@ -91,10 +121,10 @@ const items = await Promise.all(
             <div class="photo-thumb">
               <Image
                 src={item.src}
-                widths={[480, 960]}
-                sizes="(max-width: 640px) 100vw, 50vw"
+                widths={[480, 960, 1280]}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                 format="webp"
-                quality={82}
+                quality={84}
                 alt={item.title}
                 loading={idx < 6 ? 'eager' : 'lazy'}
               />
@@ -168,17 +198,171 @@ const items = await Promise.all(
     const tripBtns = document.querySelectorAll<HTMLButtonElement>('.js-trip-btn');
     const orientBtns = document.querySelectorAll<HTMLButtonElement>('.js-orient-btn');
     const viewBtns = document.querySelectorAll<HTMLButtonElement>('.js-view-btn');
+    const layoutBtns = document.querySelectorAll<HTMLButtonElement>('.js-a-layout-btn');
+    const layoutSwitchGroup = document.getElementById('layoutSwitchGroup');
     const wallSection = document.getElementById('wallSection');
     const indexSection = document.getElementById('indexSection');
-    const wallItems = document.querySelectorAll<HTMLElement>('#allPhotoWall .js-filterable');
+    const wallItems = Array.from(
+      document.querySelectorAll<HTMLElement>('#allPhotoWall .js-filterable')
+    );
     const indexItems = document.querySelectorAll<HTMLElement>('#indexSection .js-filterable');
     const wall = document.getElementById('allPhotoWall');
     const countEl = document.getElementById('visibleCount');
     const noMatches = document.getElementById('noMatches');
 
+    const ARCHIVE_LAYOUT_KEY = 'edison-dai-archive-layout-v10';
+    const ALLOWED_MODES = new Set(['justified', 'masonry', 'grid']);
+
     let activeTrip = 'all';
     let activeOrient = 'all';
-    const editorialPattern = [7, 5, 4, 8, 6, 6];
+    let currentView = 'wall';
+    let currentMode = 'justified';
+    let rafId = 0;
+
+    function getNumericCssVar(name: string, fallback: number): number {
+      const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      const val = Number.parseFloat(raw);
+      return Number.isFinite(val) ? val : fallback;
+    }
+
+    function getItemRatio(el: HTMLElement): number {
+      const w = Number(el.dataset.imgW);
+      const h = Number(el.dataset.imgH);
+      if (Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0) {
+        return w / h;
+      }
+      const img = el.querySelector('img');
+      if (img && img.naturalWidth > 0 && img.naturalHeight > 0) {
+        return img.naturalWidth / img.naturalHeight;
+      }
+      return 1;
+    }
+
+    function clearJustifiedInlineStyles() {
+      wallItems.forEach((el) => {
+        el.style.width = '';
+        el.style.flex = '';
+      });
+    }
+
+    /**
+     * 等高畫廊（Justified Rows）：
+     * 每一列左右齊平，且每張照片皆保留原始比例（不裁切），與光影拾人頁面保持一致。
+     */
+    function layoutJustified() {
+      if (!wall || currentMode !== 'justified' || currentView !== 'wall') return;
+
+      const visible = wallItems.filter((el) => !el.hidden);
+      if (visible.length === 0) return;
+
+      const wallWidth = Math.floor(wall.getBoundingClientRect().width) - 0.5;
+      if (wallWidth < 60) return;
+
+      const gapStyle = Number.parseFloat(getComputedStyle(wall).columnGap || getComputedStyle(wall).gap);
+      const gap = Number.isFinite(gapStyle) ? gapStyle : getNumericCssVar('--gap', 24);
+      const colsDesktop = Math.max(2, Math.min(4, Math.round(getNumericCssVar('--cols-desktop', 3))));
+      const colsMobile = Math.max(1, Math.min(2, Math.round(getNumericCssVar('--cols-mobile', 1))));
+
+      if (wallWidth <= 600 && colsMobile === 1) {
+        visible.forEach((el) => {
+          el.style.width = '100%';
+          el.style.flex = '0 0 100%';
+        });
+        return;
+      }
+
+      const sampleCard = visible[0].querySelector<HTMLElement>('.photo-card');
+      let padX = 0;
+      if (sampleCard) {
+        const cs = getComputedStyle(sampleCard);
+        padX =
+          (Number.parseFloat(cs.paddingLeft) || 0) +
+          (Number.parseFloat(cs.paddingRight) || 0) +
+          (Number.parseFloat(cs.borderLeftWidth) || 0) +
+          (Number.parseFloat(cs.borderRightWidth) || 0);
+      }
+
+      let targetH = 340;
+      if (wallWidth <= 600) {
+        targetH = 190;
+      } else if (wallWidth <= 960) {
+        targetH = 260;
+      } else {
+        targetH = colsDesktop === 2 ? 430 : colsDesktop === 4 ? 270 : 340;
+      }
+
+      const calcRowHeight = (row: { el: HTMLElement; r: number }[]) => {
+        const sumR = row.reduce((acc, item) => acc + item.r, 0);
+        const avail = wallWidth - gap * (row.length - 1) - padX * row.length;
+        return Math.max(80, avail / Math.max(sumR, 0.1));
+      };
+
+      const rows: { items: { el: HTMLElement; r: number }[]; height: number; full: boolean }[] = [];
+      let currentRow: { el: HTMLElement; r: number }[] = [];
+
+      for (const el of visible) {
+        const entry = { el, r: getItemRatio(el) };
+        currentRow.push(entry);
+
+        const hWith = calcRowHeight(currentRow);
+        if (hWith <= targetH) {
+          if (currentRow.length >= 2) {
+            const withoutLast = currentRow.slice(0, -1);
+            const hWithout = calcRowHeight(withoutLast);
+            if (Math.abs(hWithout - targetH) < Math.abs(hWith - targetH) && hWithout <= targetH * 1.48) {
+              rows.push({ items: withoutLast, height: hWithout, full: true });
+              currentRow = [entry];
+              continue;
+            }
+          }
+          rows.push({ items: currentRow, height: hWith, full: true });
+          currentRow = [];
+        }
+      }
+
+      if (currentRow.length > 0) {
+        const hLast = calcRowHeight(currentRow);
+        const shouldStretch = hLast <= targetH * 1.32;
+        rows.push({
+          items: currentRow,
+          height: shouldStretch ? hLast : targetH,
+          full: shouldStretch,
+        });
+      }
+
+      for (const row of rows) {
+        const n = row.items.length;
+        const widths = row.items.map((item) => Math.max(60, Math.floor(item.r * row.height + padX)));
+
+        if (row.full && n > 0) {
+          const totalUsed = widths.reduce((a, b) => a + b, 0) + gap * (n - 1);
+          const rem = Math.floor(wallWidth) - totalUsed;
+          if (rem > 0 && rem <= n * 2) {
+            for (let k = 0; k < rem; k++) {
+              widths[k % n] += 1;
+            }
+          }
+        }
+
+        row.items.forEach((item, idx) => {
+          const w = widths[idx];
+          item.el.style.width = `${w}px`;
+          item.el.style.flex = `0 0 ${w}px`;
+        });
+      }
+    }
+
+    function scheduleLayout() {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        if (currentMode === 'justified') {
+          layoutJustified();
+        } else {
+          clearJustifiedInlineStyles();
+        }
+      });
+    }
 
     function applyFilters() {
       let visibleCount = 0;
@@ -189,21 +373,8 @@ const items = await Promise.all(
           (activeTrip === 'all' || el.dataset.trip === activeTrip) &&
           (activeOrient === 'all' || el.dataset.orient === activeOrient);
         el.hidden = !match;
-        if (match) {
-          const span = editorialPattern[visibleCount % editorialPattern.length];
-          el.dataset.visSpan = String(span);
-          visibleCount += 1;
-        } else {
-          delete el.dataset.visSpan;
-        }
+        if (match) visibleCount += 1;
       });
-
-      if (visibleCount % 2 === 1) {
-        const visList = Array.from(wallItems).filter((el) => !el.hidden);
-        if (visList.length > 0) {
-          visList[visList.length - 1].dataset.visSpan = '12';
-        }
-      }
 
       indexItems.forEach((el) => {
         const match =
@@ -216,12 +387,32 @@ const items = await Promise.all(
         countEl.textContent = `${String(visibleCount).padStart(2, '0')} / ${String(total).padStart(2, '0')} FRAMES`;
       }
       if (noMatches) noMatches.hidden = visibleCount > 0;
+      scheduleLayout();
+    }
+
+    function applyArchiveLayout(mode: string) {
+      const next = ALLOWED_MODES.has(mode) ? mode : 'justified';
+      currentMode = next;
+      if (!wall) return;
+      wall.setAttribute('data-layout', next);
+      layoutBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === next));
+      try {
+        localStorage.setItem(ARCHIVE_LAYOUT_KEY, next);
+      } catch {}
+      scheduleLayout();
+    }
+
+    function syncGlobalCaption() {
+      const s = (window as any).__GALLERY_SETTINGS__ || {};
+      if (wall && s.captionMode) wall.setAttribute('data-caption', s.captionMode);
+      scheduleLayout();
     }
 
     tripBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         activeTrip = btn.dataset.trip || 'all';
         tripBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        ensureSeriesBtnVisible(btn);
         applyFilters();
       });
     });
@@ -236,21 +427,178 @@ const items = await Promise.all(
 
     viewBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        const view = btn.dataset.view || 'wall';
+        currentView = btn.dataset.view || 'wall';
         viewBtns.forEach((b) => b.classList.toggle('active', b === btn));
-        if (wallSection) wallSection.hidden = view !== 'wall';
-        if (indexSection) indexSection.hidden = view !== 'index';
+        if (wallSection) wallSection.hidden = currentView !== 'wall';
+        if (indexSection) indexSection.hidden = currentView !== 'index';
+        if (layoutSwitchGroup) layoutSwitchGroup.hidden = currentView !== 'wall';
+        scheduleLayout();
       });
     });
 
-    function syncSettings() {
-      const s = (window as any).__GALLERY_SETTINGS__ || {};
-      if (wall && s.layout) wall.setAttribute('data-layout', s.layout);
-      if (wall && s.captionMode) wall.setAttribute('data-caption', s.captionMode);
+    layoutBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        applyArchiveLayout(btn.dataset.mode || 'justified');
+      });
+    });
+
+    if (wall && typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => scheduleLayout());
+      ro.observe(wall);
+    } else {
+      window.addEventListener('resize', scheduleLayout, { passive: true });
     }
-    syncSettings();
+
+    let initialMode = 'justified';
+    try {
+      const stored = localStorage.getItem(ARCHIVE_LAYOUT_KEY);
+      if (stored && ALLOWED_MODES.has(stored)) initialMode = stored;
+    } catch {}
+
+    applyArchiveLayout(initialMode);
+    syncGlobalCaption();
     applyFilters();
-    window.addEventListener('gallery:settings-changed', syncSettings);
+
+    window.addEventListener('gallery:settings-changed', syncGlobalCaption);
+
+    // 水平滑動系列列（項目多時單行滑動，不將「圖牆／索引清單」擠到下一行）
+    const seriesFilterPanel = document.getElementById('seriesFilterPanel');
+    const seriesScrollTrack = document.getElementById('seriesScrollTrack');
+    const seriesScrollPrev = document.getElementById('seriesScrollPrev') as HTMLButtonElement | null;
+    const seriesScrollNext = document.getElementById('seriesScrollNext') as HTMLButtonElement | null;
+
+    function updateSeriesScrollUI() {
+      if (!seriesScrollTrack) return;
+      const wrapEl = seriesScrollTrack.parentElement;
+      const wrapW = wrapEl ? wrapEl.getBoundingClientRect().width : seriesScrollTrack.clientWidth;
+      const scrollW = seriesScrollTrack.scrollWidth;
+      const hasOverflow = scrollW > wrapW + 2;
+
+      seriesFilterPanel?.classList.toggle('has-series-overflow', hasOverflow);
+      if (seriesScrollPrev) seriesScrollPrev.hidden = !hasOverflow;
+      if (seriesScrollNext) seriesScrollNext.hidden = !hasOverflow;
+
+      if (!hasOverflow) {
+        seriesScrollTrack.classList.remove('fade-left', 'fade-right');
+        return;
+      }
+
+      const maxScroll = Math.max(0, seriesScrollTrack.scrollWidth - seriesScrollTrack.clientWidth);
+      const sl = seriesScrollTrack.scrollLeft;
+      const atStart = sl <= 2;
+      const atEnd = sl >= maxScroll - 2;
+
+      seriesScrollTrack.classList.toggle('fade-left', !atStart);
+      seriesScrollTrack.classList.toggle('fade-right', !atEnd);
+      if (seriesScrollPrev) seriesScrollPrev.disabled = atStart;
+      if (seriesScrollNext) seriesScrollNext.disabled = atEnd;
+    }
+
+    function ensureSeriesBtnVisible(btn: HTMLElement) {
+      if (!seriesScrollTrack) return;
+      const btnRect = btn.getBoundingClientRect();
+      const trackRect = seriesScrollTrack.getBoundingClientRect();
+      const pad = 28;
+      if (btnRect.left < trackRect.left + pad) {
+        seriesScrollTrack.scrollBy({ left: btnRect.left - trackRect.left - pad, behavior: 'smooth' });
+      } else if (btnRect.right > trackRect.right - pad) {
+        seriesScrollTrack.scrollBy({ left: btnRect.right - trackRect.right + pad, behavior: 'smooth' });
+      }
+    }
+
+    if (seriesScrollTrack) {
+      seriesScrollPrev?.addEventListener('click', () => {
+        const step = Math.max(180, Math.round(seriesScrollTrack.clientWidth * 0.65));
+        seriesScrollTrack.scrollBy({ left: -step, behavior: 'smooth' });
+      });
+
+      seriesScrollNext?.addEventListener('click', () => {
+        const step = Math.max(180, Math.round(seriesScrollTrack.clientWidth * 0.65));
+        seriesScrollTrack.scrollBy({ left: step, behavior: 'smooth' });
+      });
+
+      seriesScrollTrack.addEventListener('scroll', updateSeriesScrollUI, { passive: true });
+
+      // 滑鼠滾輪可直接左右滑動（滑到兩端時恢復頁面垂直捲動）
+      seriesScrollTrack.addEventListener(
+        'wheel',
+        (e) => {
+          const maxScroll = seriesScrollTrack.scrollWidth - seriesScrollTrack.clientWidth;
+          if (maxScroll <= 2) return;
+          if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+          const delta = e.deltaY;
+          const canScroll =
+            (delta > 0 && seriesScrollTrack.scrollLeft < maxScroll - 1) ||
+            (delta < 0 && seriesScrollTrack.scrollLeft > 1);
+          if (canScroll) {
+            e.preventDefault();
+            seriesScrollTrack.scrollLeft += delta;
+          }
+        },
+        { passive: false }
+      );
+
+      // 桌機滑鼠按住拖曳左右滑動
+      let isPointerDown = false;
+      let didDrag = false;
+      let dragStartX = 0;
+      let dragStartScroll = 0;
+
+      seriesScrollTrack.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse' || e.button !== 0) return;
+        if (seriesScrollTrack.scrollWidth <= seriesScrollTrack.clientWidth + 2) return;
+        isPointerDown = true;
+        didDrag = false;
+        dragStartX = e.clientX;
+        dragStartScroll = seriesScrollTrack.scrollLeft;
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!isPointerDown) return;
+        const dx = e.clientX - dragStartX;
+        if (!didDrag && Math.abs(dx) > 5) {
+          didDrag = true;
+          seriesScrollTrack.classList.add('is-dragging');
+        }
+        if (didDrag) {
+          seriesScrollTrack.scrollLeft = dragStartScroll - dx;
+        }
+      });
+
+      const endDrag = () => {
+        if (!isPointerDown) return;
+        isPointerDown = false;
+        seriesScrollTrack.classList.remove('is-dragging');
+      };
+      window.addEventListener('pointerup', endDrag);
+      window.addEventListener('pointercancel', endDrag);
+
+      seriesScrollTrack.addEventListener(
+        'click',
+        (e) => {
+          if (didDrag) {
+            e.preventDefault();
+            e.stopPropagation();
+            didDrag = false;
+          }
+        },
+        true
+      );
+
+      if (typeof ResizeObserver !== 'undefined') {
+        const scrollRo = new ResizeObserver(() => updateSeriesScrollUI());
+        if (seriesFilterPanel) scrollRo.observe(seriesFilterPanel);
+        scrollRo.observe(seriesScrollTrack);
+      } else {
+        window.addEventListener('resize', updateSeriesScrollUI, { passive: true });
+      }
+
+      if ((document as any).fonts?.ready) {
+        (document as any).fonts.ready.then(updateSeriesScrollUI);
+      }
+      window.addEventListener('load', updateSeriesScrollUI);
+      requestAnimationFrame(updateSeriesScrollUI);
+    }
   </script>
 
   <style>
@@ -278,13 +626,22 @@ const items = await Promise.all(
       letter-spacing: 0.14em;
       color: var(--accent);
     }
+    .filter-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-top: 18px;
+    }
     .filter-panel {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 16px 28px;
-      padding-top: 18px;
+      gap: 12px 28px;
+    }
+    .filter-panel-sub {
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
     }
     .filter-group {
       display: flex;
@@ -292,16 +649,178 @@ const items = await Promise.all(
       align-items: center;
       gap: 18px;
     }
-    .right-controls {
+    .filter-group[hidden] {
+      display: none !important;
+    }
+
+    .filter-panel-top {
+      flex-wrap: nowrap;
+      gap: 16px 20px;
+    }
+    .series-scroll-wrap {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+    .series-scroll-track {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 20px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      padding-bottom: 2px;
+      cursor: grab;
+    }
+    .series-scroll-track::-webkit-scrollbar {
+      display: none;
+    }
+    .series-scroll-track.is-dragging {
+      cursor: grabbing;
+      user-select: none;
+      scroll-behavior: auto;
+    }
+    .series-scroll-track :global(.tab-btn) {
+      flex: 0 0 auto;
+      white-space: nowrap;
+    }
+    .series-scroll-track.fade-left:not(.fade-right) {
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 100%);
+    }
+    .series-scroll-track.fade-right:not(.fade-left) {
+      -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+      mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    }
+    .series-scroll-track.fade-left.fade-right {
+      -webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+    }
+    .scroll-arrow {
+      flex: 0 0 auto;
+      width: 24px;
+      height: 28px;
+      display: inline-grid;
+      place-items: center;
+      padding: 0;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--accent);
+      font-size: 1.15rem;
+      line-height: 1;
+      cursor: pointer;
+      transition: color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+    }
+    .scroll-arrow[hidden] {
+      display: none !important;
+    }
+    .scroll-arrow:hover:not(:disabled) {
+      border-color: var(--accent);
+    }
+    .scroll-arrow:disabled {
+      color: var(--muted);
+      opacity: 0.32;
+      cursor: default;
+    }
+    .scroll-arrow.prev {
+      margin-right: 6px;
+    }
+    .scroll-arrow.next {
+      margin-left: 6px;
+    }
+    .view-switch-group {
+      flex: 0 0 auto;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      padding-bottom: 2px;
+    }
+    .filter-panel-top.has-series-overflow .view-switch-group {
+      padding-left: 18px;
+      border-left: 1px solid var(--border);
+    }
+    .view-switch-group :global(.tab-btn) {
+      white-space: nowrap;
+    }
+
+
+    /* 與光影拾人一致：三種模式皆不裁切原圖、取消滑過放大，改以柔和提亮提示互動 */
+    .archive-wall :global(.photo-card:hover .photo-thumb img) {
+      transform: none;
+      filter: brightness(1.045);
+    }
+    .archive-wall :global(.cap-left) {
+      flex-shrink: 0;
+      max-width: 100%;
+    }
+
+    /* 1. 等高畫廊（預設）：左右齊平、同列等高、原始比例無裁切 */
+    .archive-wall[data-layout='justified'] {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      gap: 18px;
+      align-items: stretch;
+      gap: var(--gap);
     }
-    .sep-v {
-      width: 1px;
-      height: 14px;
-      background: var(--border-strong);
+    .archive-wall[data-layout='justified'] :global(.photo-item) {
+      display: flex;
+      flex: 1 1 280px;
+      min-width: 0;
+    }
+    .archive-wall[data-layout='justified'] :global(.photo-card) {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+    .archive-wall[data-layout='justified'] :global(.photo-thumb) {
+      width: 100%;
+      overflow: hidden;
+    }
+    .archive-wall[data-layout='justified'] :global(.photo-thumb img) {
+      width: 100%;
+      height: auto;
+      display: block;
+      object-fit: contain;
+      transition: filter 0.25s ease, opacity 0.4s ease;
+    }
+    .archive-wall[data-layout='justified'] :global(.photo-cap) {
+      margin-top: auto;
+    }
+
+    /* 2. 瀑布流：原比例垂直流動無裁切 */
+    .archive-wall[data-layout='masonry'] :global(.photo-thumb img) {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+      transition: filter 0.25s ease, opacity 0.4s ease;
+    }
+
+    /* 3. 裝裱齊平：統一 1:1 典藏方形框，內部完整顯示全貌 */
+    .archive-wall[data-layout='grid'] :global(.photo-thumb) {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      background: var(--surface);
+    }
+    .archive-wall[data-layout='grid'] :global(.photo-thumb img) {
+      position: absolute;
+      inset: 8px;
+      width: calc(100% - 16px);
+      height: calc(100% - 16px);
+      object-fit: contain;
+      object-position: center;
+      transition: filter 0.25s ease, opacity 0.4s ease;
+    }
+    :global([data-mat='borderless']) .archive-wall[data-layout='grid'] :global(.photo-thumb img) {
+      inset: 0;
+      width: 100%;
+      height: 100%;
     }
 
     /* Archival Reference Index Table */
@@ -354,7 +873,7 @@ const items = await Promise.all(
     .index-thumb :global(img) {
       width: 100%;
       height: 100%;
-      object-fit: cover;
+      object-fit: contain;
     }
     .idx-title {
       font-size: 1.08rem;
@@ -379,8 +898,19 @@ const items = await Promise.all(
       .index-body span:nth-child(n + 5) {
         display: none;
       }
-      .sep-v {
-        display: none;
+    }
+    @media (max-width: 640px) {
+      .scroll-arrow {
+        display: none !important;
+      }
+      .filter-panel-top {
+        gap: 12px;
+      }
+      .filter-panel-top.has-series-overflow .view-switch-group {
+        padding-left: 12px;
+      }
+      .series-scroll-track {
+        gap: 16px;
       }
     }
     @media (max-width: 600px) {
