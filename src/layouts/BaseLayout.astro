@@ -86,7 +86,7 @@ const isSeries = cur.startsWith(`${base}/trips/`);
         <nav class="site-nav" aria-label="主導覽">
           <a href={`${base}/`} class:list={['nav-link', { active: isHome || isSeries }]}>精選系列</a>
           <a href={`${base}/all/`} class:list={['nav-link', { active: isAll }]}>影像典藏</a>
-          <a href={`${base}/licensing/`} class:list={['nav-link', { active: isLicensing }]}>授權與聯絡</a>
+          <a href={`${base}/licensing/`} class:list={['nav-link', { active: isLicensing }]}>影像授權</a>
         </nav>
 
         <div class="header-actions">
@@ -128,8 +128,8 @@ const isSeries = cur.startsWith(`${base}/trips/`);
       <!-- 行動版展開選單 -->
       <div id="mobileNav" class="mobile-nav" hidden>
         <a href={`${base}/`} class:list={['m-link', { active: isHome || isSeries }]}>精選系列</a>
-        <a href={`${base}/all/`} class:list={['m-link', { active: isAll }]}>影像檔案庫</a>
-        <a href={`${base}/licensing/`} class:list={['m-link', { active: isLicensing }]}>授權與聯絡</a>
+        <a href={`${base}/all/`} class:list={['m-link', { active: isAll }]}>影像典藏</a>
+        <a href={`${base}/licensing/`} class:list={['m-link', { active: isLicensing }]}>影像授權</a>
         {SITE_INFO.showSettingsButton && (
           <button type="button" class="m-link m-btn js-open-settings">版面設定</button>
         )}
@@ -150,8 +150,8 @@ const isSeries = cur.startsWith(`${base}/trips/`);
         <div class="footer-col">
           <span class="footer-heading">INDEX</span>
           <a href={`${base}/`}>精選系列</a>
-          <a href={`${base}/all/`}>影像檔案庫</a>
-          <a href={`${base}/licensing/`}>授權與聯絡</a>
+          <a href={`${base}/all/`}>影像典藏</a>
+          <a href={`${base}/licensing/`}>影像授權</a>
           {SITE_INFO.showSettingsButton && (
             <button type="button" class="footer-link-btn js-open-settings">版面設定</button>
           )}
