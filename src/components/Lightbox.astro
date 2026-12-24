@@ -1,0 +1,241 @@
+---
+---
+<dialog id="lightbox" class="lightbox" aria-label="照片預覽燈箱">
+  <div class="lb-topbar">
+    <span id="lbCounter" class="lb-counter"></span>
+    <div class="lb-top-actions">
+      <button id="lbToggleInfo" class="lb-chip" type="button" aria-label="切換資訊顯示">資訊</button>
+      <button id="lbClose" class="lb-icon-btn" type="button" aria-label="關閉預覽">×</button>
+    </div>
+  </div>
+
+  <div class="lb-stage" id="lbStage">
+    <button id="lbPrev" class="lb-nav prev" type="button" aria-label="上一張">‹</button>
+    <img id="lbImg" src="" alt="" />
+    <button id="lbNext" class="lb-nav next" type="button" aria-label="下一張">›</button>
+  </div>
+
+  <div class="lb-meta" id="lbMeta">
+    <h2 id="lbTitle"></h2>
+    <p id="lbSub"></p>
+    <p id="lbNote" class="lb-note"></p>
+  </div>
+</dialog>
+
+<script>
+  const dialog = document.getElementById('lightbox') as HTMLDialogElement | null;
+  const img = document.getElementById('lbImg') as HTMLImageElement | null;
+  const metaBox = document.getElementById('lbMeta');
+  const titleEl = document.getElementById('lbTitle');
+  const subEl = document.getElementById('lbSub');
+  const noteEl = document.getElementById('lbNote');
+  const counterEl = document.getElementById('lbCounter');
+  const stage = document.getElementById('lbStage');
+  const toggleInfoBtn = document.getElementById('lbToggleInfo');
+
+  let currentList: HTMLButtonElement[] = [];
+  let currentIndex = 0;
+  let showInfo = true;
+
+  function getVisibleTriggers(): HTMLButtonElement[] {
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('.js-photo-trigger')).filter(
+      (btn) => !btn.closest('[hidden]') && btn.offsetParent !== null
+    );
+  }
+
+  function preload(url: string | undefined) {
+    if (!url) return;
+    const pre = new Image();
+    pre.src = url;
+  }
+
+  function renderSlide(index: number) {
+    if (!dialog || !img || currentList.length === 0) return;
+    currentIndex = (index + currentList.length) % currentList.length;
+    const btn = currentList[currentIndex];
+    img.src = btn.dataset.full ?? '';
+    img.alt = btn.dataset.title ?? '';
+
+    if (titleEl) titleEl.textContent = btn.dataset.title ?? '';
+    if (subEl) subEl.textContent = btn.dataset.sub ?? '';
+    if (noteEl) noteEl.textContent = btn.dataset.note ?? '';
+    if (counterEl) counterEl.textContent = `${currentIndex + 1} / ${currentList.length}`;
+    if (metaBox) metaBox.hidden = !showInfo;
+
+    const prevIdx = (currentIndex - 1 + currentList.length) % currentList.length;
+    const nextIdx = (currentIndex + 1) % currentList.length;
+    preload(currentList[prevIdx]?.dataset.full);
+    preload(currentList[nextIdx]?.dataset.full);
+
+    if (!dialog.open) dialog.showModal();
+  }
+
+  document.addEventListener('click', (e) => {
+    const target = (e.target as HTMLElement | null)?.closest<HTMLButtonElement>('.js-photo-trigger');
+    if (!target) return;
+    currentList = getVisibleTriggers();
+    const idx = currentList.indexOf(target);
+    if (idx !== -1) renderSlide(idx);
+  });
+
+  document.getElementById('lbPrev')?.addEventListener('click', () => renderSlide(currentIndex - 1));
+  document.getElementById('lbNext')?.addEventListener('click', () => renderSlide(currentIndex + 1));
+  document.getElementById('lbClose')?.addEventListener('click', () => dialog?.close());
+
+  toggleInfoBtn?.addEventListener('click', () => {
+    showInfo = !showInfo;
+    if (metaBox) metaBox.hidden = !showInfo;
+    toggleInfoBtn.classList.toggle('active', showInfo);
+  });
+
+  dialog?.addEventListener('click', (e) => {
+    if (e.target === dialog || e.target === stage) dialog.close();
+  });
+
+  dialog?.addEventListener('close', () => {
+    if (img) img.src = '';
+  });
+
+  window.addEventListener('keydown', (e) => {
+    if (!dialog?.open) return;
+    if (e.key === 'ArrowLeft') renderSlide(currentIndex - 1);
+    if (e.key === 'ArrowRight') renderSlide(currentIndex + 1);
+  });
+
+  let touchStartX = 0;
+  stage?.addEventListener(
+    'touchstart',
+    (e) => {
+      touchStartX = e.changedTouches[0].clientX;
+    },
+    { passive: true }
+  );
+  stage?.addEventListener(
+    'touchend',
+    (e) => {
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      if (Math.abs(dx) > 45) {
+        renderSlide(dx > 0 ? currentIndex - 1 : currentIndex + 1);
+      }
+    },
+    { passive: true }
+  );
+
+  toggleInfoBtn?.classList.add('active');
+</script>
+
+<style>
+  .lightbox {
+    width: min(95vw, 1280px);
+    max-width: 95vw;
+    max-height: 94vh;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--text);
+  }
+  .lightbox[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .lightbox::backdrop {
+    background: rgba(0, 0, 0, 0.88);
+    backdrop-filter: blur(4px);
+  }
+  .lb-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .lb-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .lb-counter {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .lb-chip {
+    padding: 4px 10px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .lb-chip.active {
+    background: var(--accent);
+    color: var(--accent-text);
+    border-color: var(--accent);
+  }
+  .lb-icon-btn {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 1.8rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 6px;
+  }
+  .lb-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44vh;
+  }
+  .lb-stage img {
+    max-width: 100%;
+    max-height: 70vh;
+    object-fit: contain;
+    border-radius: 6px;
+  }
+  .lb-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 42px;
+    height: 42px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    border-radius: 999px;
+    background: rgba(0, 0, 0, 0.48);
+    color: #ffffff;
+    font-size: 1.6rem;
+    line-height: 1;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+  }
+  .lb-nav:hover {
+    background: rgba(0, 0, 0, 0.72);
+  }
+  .lb-nav.prev {
+    left: 10px;
+  }
+  .lb-nav.next {
+    right: 10px;
+  }
+  .lb-meta {
+    text-align: center;
+  }
+  .lb-meta[hidden] {
+    display: none;
+  }
+  .lb-meta h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .lb-meta p {
+    margin: 2px 0 0;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .lb-note {
+    font-size: 0.8rem;
+  }
+</style>

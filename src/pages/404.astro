@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SITE_INFO } from '../lib/config';
+
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<BaseLayout title={`找不到頁面｜${SITE_INFO.title}`}>
+  <section class="not-found">
+    <p class="code">404</p>
+    <h1>找不到這個相簿頁面</h1>
+    <p class="desc">連結可能已變更，或這趟旅程尚未上傳。</p>
+    <a href={`${base}/`} class="btn-pill active">返回相簿總覽</a>
+  </section>
+
+  <style>
+    .not-found {
+      text-align: center;
+      padding: 72px 16px;
+    }
+    .code {
+      margin: 0;
+      font-size: 3.5rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+    .not-found h1 {
+      margin: 8px 0 10px;
+      font-size: 1.5rem;
+    }
+    .desc {
+      margin: 0 0 24px;
+      color: var(--muted);
+    }
+  </style>
+</BaseLayout>

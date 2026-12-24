@@ -1,0 +1,293 @@
+/* 全域主題與版面變數（可由 src/lib/config.ts 或版面設定抽屜即時覆寫） */
+:root {
+  --bg: #f6f6f3;
+  --surface: #ffffff;
+  --surface-alt: #efefe9;
+  --text: #1c1c19;
+  --muted: #686860;
+  --border: #e2e2da;
+  --accent: #1c1c19;
+  --accent-text: #ffffff;
+  --shadow: 0 8px 28px rgba(0, 0, 0, 0.06);
+
+  --cols-desktop: 3;
+  --cols-mobile: 2;
+  --gap: 16px;
+  --radius: 10px;
+  --max-w: 1320px;
+}
+
+[data-theme='dark'] {
+  --bg: #0f0f0e;
+  --surface: #191917;
+  --surface-alt: #242420;
+  --text: #f0f0ea;
+  --muted: #a0a096;
+  --border: #2c2c27;
+  --accent: #f0f0ea;
+  --accent-text: #0f0f0e;
+  --shadow: 0 10px 32px rgba(0, 0, 0, 0.42);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button {
+  font-family: inherit;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+.container {
+  max-width: var(--max-w);
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.btn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.btn-pill:hover {
+  border-color: var(--text);
+}
+
+.btn-pill.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+/* ===== 照片牆三種版面模式 ===== */
+.photo-wall .photo-item[hidden] {
+  display: none !important;
+}
+
+.photo-wall[data-layout='grid'] {
+  display: grid;
+  grid-template-columns: repeat(var(--cols-desktop), minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.photo-wall[data-layout='grid'] .photo-item {
+  display: block;
+}
+
+.photo-wall[data-layout='grid'] .photo-thumb {
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+}
+
+.photo-wall[data-layout='grid'] .photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-wall[data-layout='masonry'] {
+  column-count: var(--cols-desktop);
+  column-gap: var(--gap);
+}
+
+.photo-wall[data-layout='masonry'] .photo-item {
+  display: inline-block;
+  width: 100%;
+  break-inside: avoid;
+  page-break-inside: avoid;
+  margin-bottom: var(--gap);
+}
+
+.photo-wall[data-layout='masonry'] .photo-thumb img {
+  width: 100%;
+  height: auto;
+}
+
+.photo-wall[data-layout='editorial'] {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+.photo-wall[data-layout='editorial'] .photo-item {
+  grid-column: span 6;
+  display: flex;
+}
+
+.photo-wall[data-layout='editorial'] .photo-item:nth-child(6n + 1) {
+  grid-column: span 7;
+}
+
+.photo-wall[data-layout='editorial'] .photo-item:nth-child(6n + 2) {
+  grid-column: span 5;
+}
+
+.photo-wall[data-layout='editorial'] .photo-item:nth-child(6n + 3) {
+  grid-column: span 4;
+}
+
+.photo-wall[data-layout='editorial'] .photo-item:nth-child(6n + 4) {
+  grid-column: span 8;
+}
+
+.photo-wall[data-layout='editorial'] .photo-item:nth-child(6n + 5) {
+  grid-column: span 6;
+}
+
+.photo-wall[data-layout='editorial'] .photo-item:nth-child(6n) {
+  grid-column: span 6;
+}
+
+.photo-wall[data-layout='editorial'] .photo-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.photo-wall[data-layout='editorial'] .photo-thumb {
+  flex: 1;
+  min-height: 220px;
+  max-height: 460px;
+  overflow: hidden;
+}
+
+.photo-wall[data-layout='editorial'] .photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 卡片樣式 */
+.photo-card {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--surface);
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.photo-card:hover {
+  box-shadow: var(--shadow);
+}
+
+.photo-card .photo-thumb img {
+  transition: transform 0.35s ease;
+}
+
+.photo-card:hover .photo-thumb img {
+  transform: scale(1.03);
+}
+
+.photo-cap {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+}
+
+.cap-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cap-note {
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* Caption 顯示模式：滑過顯示 */
+.photo-wall[data-caption='hover'] .photo-cap {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 28px 14px 12px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.78), transparent);
+  color: #ffffff;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.photo-wall[data-caption='hover'] .cap-note {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.photo-wall[data-caption='hover'] .photo-card:hover .photo-cap,
+.photo-wall[data-caption='hover'] .photo-card:focus-visible .photo-cap {
+  opacity: 1;
+}
+
+/* Caption 顯示模式：隱藏 */
+.photo-wall[data-caption='hidden'] .photo-cap {
+  display: none;
+}
+
+/* 響應式斷點 */
+@media (max-width: 960px) {
+  .photo-wall[data-layout='grid'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .photo-wall[data-layout='masonry'] {
+    column-count: 2;
+  }
+}
+
+@media (max-width: 640px) {
+  .container {
+    padding: 0 14px;
+  }
+  .photo-wall[data-layout='grid'] {
+    grid-template-columns: repeat(var(--cols-mobile), minmax(0, 1fr));
+  }
+  .photo-wall[data-layout='masonry'] {
+    column-count: var(--cols-mobile);
+  }
+  .photo-wall[data-layout='editorial'] .photo-item,
+  .photo-wall[data-layout='editorial'] .photo-item:nth-child(n) {
+    grid-column: span 12;
+  }
+  .photo-wall[data-layout='editorial'] .photo-thumb {
+    min-height: 200px;
+    max-height: 360px;
+  }
+  .photo-cap {
+    padding: 8px 10px;
+  }
+}

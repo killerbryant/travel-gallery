@@ -1,0 +1,149 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getAlbums } from '../lib/albums';
+import { SITE_INFO } from '../lib/config';
+
+const albums = getAlbums();
+const totalPhotos = albums.reduce((sum, a) => sum + a.photos.length, 0);
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+
+<BaseLayout title={`${SITE_INFO.title}｜個人攝影相簿`}>
+  <section class="hero">
+    <h1>{SITE_INFO.title}</h1>
+    <p>{SITE_INFO.subtitle}</p>
+    {albums.length > 0 && (
+      <p class="hero-stats">
+        {albums.length} 趟旅程 · {totalPhotos} 張照片 · <a href={`${base}/all/`} class="stats-link">瀏覽全部</a>
+      </p>
+    )}
+  </section>
+
+  {albums.length === 0 ? (
+    <div class="empty">
+      <p>尚未偵測到任何照片。</p>
+      <p>請在 <code>src/assets/trips/旅程資料夾名稱/</code> 放入圖片後重新啟動或建置。</p>
+    </div>
+  ) : (
+    <section class="album-grid" aria-label="旅程相簿列表">
+      {albums.map((album, idx) => (
+        <a href={`${base}/trips/${album.slug}/`} class="album-card">
+          <div class="cover-wrap">
+            <Image
+              src={album.cover}
+              widths={[480, 960]}
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              format="webp"
+              quality={82}
+              alt={album.title}
+              loading={idx < 3 ? 'eager' : 'lazy'}
+            />
+          </div>
+          <div class="album-info">
+            <div class="album-title-row">
+              <h2>{album.title}</h2>
+              <span class="album-count">{album.photos.length} 張</span>
+            </div>
+            <p class="album-meta">
+              {[album.location, album.date].filter(Boolean).join(' · ')}
+            </p>
+            {album.description && <p class="album-desc">{album.description}</p>}
+          </div>
+        </a>
+      ))}
+    </section>
+  )}
+
+  <style>
+    .hero {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(1.9rem, 4.5vw, 2.7rem);
+      letter-spacing: 0.08em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+    }
+    .hero-stats {
+      margin-top: 10px !important;
+      font-size: 0.88rem;
+    }
+    .stats-link {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+    .empty {
+      text-align: center;
+      color: var(--muted);
+      padding: 56px 20px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+    }
+    .album-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 24px;
+    }
+    .album-card {
+      display: flex;
+      flex-direction: column;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .album-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow);
+    }
+    .cover-wrap {
+      aspect-ratio: 4 / 3;
+      overflow: hidden;
+      background: var(--surface-alt);
+    }
+    .cover-wrap :global(img) {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.35s ease;
+    }
+    .album-card:hover .cover-wrap :global(img) {
+      transform: scale(1.04);
+    }
+    .album-info {
+      padding: 16px 18px 18px;
+    }
+    .album-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .album-info h2 {
+      margin: 0;
+      font-size: 1.12rem;
+    }
+    .album-count {
+      font-size: 0.78rem;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+    .album-meta {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    .album-desc {
+      margin: 10px 0 0;
+      font-size: 0.88rem;
+      line-height: 1.5;
+    }
+  </style>
+</BaseLayout>

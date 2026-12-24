@@ -1,0 +1,180 @@
+---
+import { Image, getImage } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Lightbox from '../components/Lightbox.astro';
+import { getAlbums } from '../lib/albums';
+import { DEFAULT_SETTINGS, SITE_INFO } from '../lib/config';
+
+const albums = getAlbums();
+const allPhotos = albums.flatMap((a) => a.photos);
+
+const items = await Promise.all(
+  allPhotos.map(async (photo) => {
+    const targetWidth = Math.min(photo.width, 1920);
+    const large = await getImage({
+      src: photo.src,
+      width: targetWidth,
+      format: 'webp',
+      quality: 85,
+    });
+    return { ...photo, fullSrc: large.src };
+  })
+);
+---
+
+<BaseLayout title={`全部照片｜${SITE_INFO.title}`} description="跨旅程瀏覽與篩選全部出遊照片">
+  <section class="page-head">
+    <div>
+      <h1>全部照片</h1>
+      <p class="sub">共 {items.length} 張 · 依旅程篩選或點開右上角「版面設定」即時切換排列</p>
+    </div>
+
+    <div class="toolbar">
+      <div class="filter-bar" role="group" aria-label="依旅程篩選">
+        <button type="button" class="btn-pill active js-filter-btn" data-trip="all">全部</button>
+        {albums.map((album) => (
+          <button type="button" class="btn-pill js-filter-btn" data-trip={album.slug}>
+            {album.title}
+          </button>
+        ))}
+      </div>
+
+      <div class="layout-switch" role="group" aria-label="快速切換版面">
+        <button type="button" class="sw-btn" data-mode="grid">網格</button>
+        <button type="button" class="sw-btn" data-mode="masonry">瀑布流</button>
+        <button type="button" class="sw-btn" data-mode="editorial">雜誌</button>
+      </div>
+    </div>
+  </section>
+
+  <section
+    id="allPhotoWall"
+    class="photo-wall"
+    data-layout={DEFAULT_SETTINGS.layout}
+    data-caption={DEFAULT_SETTINGS.captionMode}
+    aria-label="全部照片列表"
+  >
+    {items.map((item, idx) => (
+      <div class="photo-item" data-trip={item.tripSlug}>
+        <button
+          type="button"
+          class="photo-card js-photo-trigger"
+          data-full={item.fullSrc}
+          data-title={item.title}
+          data-sub={[item.tripTitle, item.tripLocation, item.tripDate].filter(Boolean).join(' · ')}
+          data-note={item.note}
+        >
+          <div class="photo-thumb">
+            <Image
+              src={item.src}
+              widths={[480, 960]}
+              sizes="(max-width: 640px) 50vw, 33vw"
+              format="webp"
+              quality={80}
+              alt={item.title}
+              loading={idx < 6 ? 'eager' : 'lazy'}
+            />
+          </div>
+          <div class="photo-cap">
+            <span class="cap-title">{item.title}</span>
+            <span class="cap-note">
+              {[item.tripTitle, item.note].filter(Boolean).join(' · ')}
+            </span>
+          </div>
+        </button>
+      </div>
+    ))}
+  </section>
+
+  <Lightbox />
+
+  <script>
+    const filterBtns = document.querySelectorAll<HTMLButtonElement>('.js-filter-btn');
+    const photoItems = document.querySelectorAll<HTMLElement>('#allPhotoWall .photo-item');
+    const swBtns = document.querySelectorAll<HTMLButtonElement>('.sw-btn');
+    const wall = document.getElementById('allPhotoWall');
+
+    filterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const trip = btn.dataset.trip || 'all';
+        filterBtns.forEach((b) => b.classList.toggle('active', b === btn));
+        photoItems.forEach((item) => {
+          item.hidden = trip !== 'all' && item.dataset.trip !== trip;
+        });
+      });
+    });
+
+    function syncSwitch() {
+      const s = (window as any).__GALLERY_SETTINGS__ || {};
+      if (wall && s.layout) wall.setAttribute('data-layout', s.layout);
+      if (wall && s.captionMode) wall.setAttribute('data-caption', s.captionMode);
+      swBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === s.layout));
+    }
+
+    swBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const s = Object.assign({}, (window as any).__GALLERY_SETTINGS__ || {});
+        s.layout = btn.dataset.mode;
+        (window as any).__GALLERY_SETTINGS__ = s;
+        try {
+          localStorage.setItem('gallery-settings-v1', JSON.stringify(s));
+        } catch {}
+        window.dispatchEvent(new CustomEvent('gallery:settings-changed', { detail: s }));
+        syncSwitch();
+      });
+    });
+
+    syncSwitch();
+    window.addEventListener('gallery:settings-changed', syncSwitch);
+  </script>
+
+  <style>
+    .page-head {
+      margin-bottom: 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .page-head h1 {
+      margin: 0;
+      font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+    }
+    .sub {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .layout-switch {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      background: var(--surface);
+    }
+    .sw-btn {
+      padding: 5px 12px;
+      border: none;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--text);
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .sw-btn.active {
+      background: var(--accent);
+      color: var(--accent-text);
+    }
+  </style>
+</BaseLayout>

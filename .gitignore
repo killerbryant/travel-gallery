@@ -1,5 +1,17 @@
+# Build & cache
+dist/
+.astro/
+node_modules/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# OS & editor files
 .DS_Store
 Thumbs.db
 desktop.ini
-node_modules/
-dist/
+*.log
+.vscode/*
+!.vscode/extensions.json

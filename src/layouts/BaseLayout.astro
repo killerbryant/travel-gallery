@@ -1,0 +1,177 @@
+---
+import '../styles/global.css';
+import SettingsDrawer from '../components/SettingsDrawer.astro';
+import { DEFAULT_SETTINGS, SITE_INFO } from '../lib/config';
+
+interface Props {
+  title: string;
+  description?: string;
+}
+
+const { title, description = SITE_INFO.subtitle } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const currentPath = Astro.url.pathname;
+const isHome = currentPath === `${base}/` || currentPath === '/';
+const isAll = currentPath === `${base}/all/` || currentPath === '/all/';
+---
+
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content={description} />
+    <link rel="icon" type="image/svg+xml" href={`${base}/favicon.svg`} />
+    <title>{title}</title>
+
+    <!-- 在畫面繪製前套用主題與版面設定，避免閃白或跳動 -->
+    <script is:inline define:vars={{ defaults: DEFAULT_SETTINGS }}>
+      (function () {
+        var merged = Object.assign({}, defaults);
+        try {
+          var raw = localStorage.getItem('gallery-settings-v1');
+          if (raw) {
+            merged = Object.assign({}, defaults, JSON.parse(raw));
+          }
+        } catch (e) {}
+
+        var root = document.documentElement;
+        root.setAttribute('data-theme', merged.theme === 'dark' ? 'dark' : 'light');
+        root.style.setProperty('--cols-desktop', String(merged.colsDesktop));
+        root.style.setProperty('--cols-mobile', String(merged.colsMobile));
+        root.style.setProperty('--gap', String(merged.gap) + 'px');
+        root.style.setProperty('--radius', String(merged.radius) + 'px');
+        window.__GALLERY_DEFAULTS__ = defaults;
+        window.__GALLERY_SETTINGS__ = merged;
+      })();
+    </script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-inner">
+        <a href={`${base}/`} class="brand">{SITE_INFO.title}</a>
+
+        <nav class="site-nav" aria-label="主導覽">
+          <a href={`${base}/`} class:list={['nav-link', { active: isHome }]}>相簿總覽</a>
+          <a href={`${base}/all/`} class:list={['nav-link', { active: isAll }]}>全部照片</a>
+        </nav>
+
+        <div class="header-actions">
+          <button id="themeToggle" class="btn-pill" type="button" aria-label="切換淺色或深色主題">
+            暗房
+          </button>
+          {SITE_INFO.showSettingsButton && (
+            <button id="openSettingsBtn" class="btn-pill" type="button" aria-label="開啟版面設定">
+              版面設定
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+
+    <main class="container main-content">
+      <slot />
+    </main>
+
+    <footer class="container site-footer">
+      <p>© {new Date().getFullYear()} {SITE_INFO.footerText}</p>
+    </footer>
+
+    {SITE_INFO.showSettingsButton && <SettingsDrawer />}
+
+    <script>
+      const themeBtn = document.getElementById('themeToggle');
+      function syncThemeBtn() {
+        if (!themeBtn) return;
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        themeBtn.textContent = isDark ? '畫廊' : '暗房';
+      }
+      syncThemeBtn();
+
+      themeBtn?.addEventListener('click', () => {
+        const next =
+          document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        const current = (window as any).__GALLERY_SETTINGS__ || {};
+        current.theme = next;
+        (window as any).__GALLERY_SETTINGS__ = current;
+        try {
+          localStorage.setItem('gallery-settings-v1', JSON.stringify(current));
+        } catch {}
+        window.dispatchEvent(new CustomEvent('gallery:settings-changed', { detail: current }));
+        syncThemeBtn();
+      });
+
+      window.addEventListener('gallery:settings-changed', syncThemeBtn);
+    </script>
+
+    <style>
+      .site-header {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        border-bottom: 1px solid var(--border);
+        background: color-mix(in srgb, var(--bg) 88%, transparent);
+        backdrop-filter: blur(12px);
+      }
+      .header-inner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        height: 62px;
+      }
+      .brand {
+        font-size: 1.05rem;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        white-space: nowrap;
+      }
+      .site-nav {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        font-size: 0.9rem;
+      }
+      .nav-link {
+        color: var(--muted);
+        padding: 4px 0;
+        border-bottom: 2px solid transparent;
+        transition: color 0.15s ease, border-color 0.15s ease;
+      }
+      .nav-link:hover,
+      .nav-link.active {
+        color: var(--text);
+        border-bottom-color: var(--text);
+      }
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .main-content {
+        min-height: calc(100vh - 140px);
+        padding-top: 32px;
+        padding-bottom: 64px;
+      }
+      .site-footer {
+        border-top: 1px solid var(--border);
+        padding-top: 24px;
+        padding-bottom: 32px;
+        color: var(--muted);
+        font-size: 0.85rem;
+        text-align: center;
+      }
+      @media (max-width: 600px) {
+        .site-nav {
+          gap: 12px;
+          font-size: 0.84rem;
+        }
+        .header-actions .btn-pill {
+          padding: 5px 10px;
+          font-size: 0.8rem;
+        }
+      }
+    </style>
+  </body>
+</html>

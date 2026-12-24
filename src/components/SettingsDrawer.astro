@@ -1,0 +1,345 @@
+---
+---
+<div id="settingsBackdrop" class="drawer-backdrop" hidden></div>
+
+<aside id="settingsDrawer" class="drawer" aria-label="版面設定" hidden>
+  <div class="drawer-head">
+    <h2>版面設定</h2>
+    <button id="closeSettingsBtn" class="icon-close" type="button" aria-label="關閉設定">×</button>
+  </div>
+
+  <div class="drawer-body">
+    <p class="drawer-hint">
+      這裡的調整會即時預覽並存在瀏覽器；調到滿意後按下下方「複製設定碼」，貼進 <code>src/lib/config.ts</code> 即可設為所有訪客的預設值。
+    </p>
+
+    <div class="field">
+      <span class="field-label">主題風格</span>
+      <div class="seg-group" data-key="theme">
+        <button type="button" class="seg-btn" data-val="light">淺色畫廊</button>
+        <button type="button" class="seg-btn" data-val="dark">深色暗房</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field-label">排列模式</span>
+      <div class="seg-group" data-key="layout">
+        <button type="button" class="seg-btn" data-val="grid">網格齊平</button>
+        <button type="button" class="seg-btn" data-val="masonry">瀑布流</button>
+        <button type="button" class="seg-btn" data-val="editorial">雜誌交錯</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="field-label">卡片資訊顯示</span>
+      <div class="seg-group" data-key="captionMode">
+        <button type="button" class="seg-btn" data-val="always">底部顯示</button>
+        <button type="button" class="seg-btn" data-val="hover">滑過顯示</button>
+        <button type="button" class="seg-btn" data-val="hidden">純淨無字</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="optColsDesktop">
+        桌機欄數 <strong id="valColsDesktop">3</strong>
+      </label>
+      <input id="optColsDesktop" type="range" min="2" max="5" step="1" />
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="optColsMobile">
+        手機欄數 <strong id="valColsMobile">2</strong>
+      </label>
+      <input id="optColsMobile" type="range" min="1" max="2" step="1" />
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="optGap">
+        照片間距 <strong id="valGap">16px</strong>
+      </label>
+      <input id="optGap" type="range" min="4" max="32" step="2" />
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="optRadius">
+        圓角大小 <strong id="valRadius">10px</strong>
+      </label>
+      <input id="optRadius" type="range" min="0" max="24" step="2" />
+    </div>
+  </div>
+
+  <div class="drawer-foot">
+    <button id="copyConfigBtn" class="btn-primary" type="button">複製設定碼</button>
+    <button id="resetSettingsBtn" class="btn-pill" type="button">重設預設</button>
+    <p id="copyStatus" class="copy-status" aria-live="polite"></p>
+  </div>
+</aside>
+
+<script>
+  const openBtn = document.getElementById('openSettingsBtn');
+  const closeBtn = document.getElementById('closeSettingsBtn');
+  const drawer = document.getElementById('settingsDrawer');
+  const backdrop = document.getElementById('settingsBackdrop');
+
+  const colsDesktopInput = document.getElementById('optColsDesktop') as HTMLInputElement | null;
+  const colsMobileInput = document.getElementById('optColsMobile') as HTMLInputElement | null;
+  const gapInput = document.getElementById('optGap') as HTMLInputElement | null;
+  const radiusInput = document.getElementById('optRadius') as HTMLInputElement | null;
+
+  const valColsDesktop = document.getElementById('valColsDesktop');
+  const valColsMobile = document.getElementById('valColsMobile');
+  const valGap = document.getElementById('valGap');
+  const valRadius = document.getElementById('valRadius');
+  const copyBtn = document.getElementById('copyConfigBtn');
+  const resetBtn = document.getElementById('resetSettingsBtn');
+  const copyStatus = document.getElementById('copyStatus');
+
+  function getSettings() {
+    const defaults = (window as any).__GALLERY_DEFAULTS__ || {};
+    return Object.assign({}, defaults, (window as any).__GALLERY_SETTINGS__ || {});
+  }
+
+  function applySettings(next: Record<string, any>, save = true) {
+    const root = document.documentElement;
+    root.setAttribute('data-theme', next.theme === 'dark' ? 'dark' : 'light');
+    root.style.setProperty('--cols-desktop', String(next.colsDesktop));
+    root.style.setProperty('--cols-mobile', String(next.colsMobile));
+    root.style.setProperty('--gap', `${next.gap}px`);
+    root.style.setProperty('--radius', `${next.radius}px`);
+
+    document.querySelectorAll<HTMLElement>('.photo-wall').forEach((wall) => {
+      wall.setAttribute('data-layout', next.layout);
+      wall.setAttribute('data-caption', next.captionMode);
+    });
+
+    (window as any).__GALLERY_SETTINGS__ = next;
+    if (save) {
+      try {
+        localStorage.setItem('gallery-settings-v1', JSON.stringify(next));
+      } catch {}
+    }
+
+    syncUI(next);
+    window.dispatchEvent(new CustomEvent('gallery:settings-changed', { detail: next }));
+  }
+
+  function syncUI(s: Record<string, any>) {
+    document.querySelectorAll<HTMLElement>('.seg-group').forEach((group) => {
+      const key = group.dataset.key;
+      if (!key) return;
+      group.querySelectorAll<HTMLButtonElement>('.seg-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.val === String(s[key]));
+      });
+    });
+    if (colsDesktopInput) colsDesktopInput.value = String(s.colsDesktop);
+    if (colsMobileInput) colsMobileInput.value = String(s.colsMobile);
+    if (gapInput) gapInput.value = String(s.gap);
+    if (radiusInput) radiusInput.value = String(s.radius);
+
+    if (valColsDesktop) valColsDesktop.textContent = String(s.colsDesktop);
+    if (valColsMobile) valColsMobile.textContent = String(s.colsMobile);
+    if (valGap) valGap.textContent = `${s.gap}px`;
+    if (valRadius) valRadius.textContent = `${s.radius}px`;
+  }
+
+  function toggleDrawer(show: boolean) {
+    if (!drawer || !backdrop) return;
+    drawer.hidden = !show;
+    backdrop.hidden = !show;
+    if (show) syncUI(getSettings());
+  }
+
+  openBtn?.addEventListener('click', () => toggleDrawer(true));
+  closeBtn?.addEventListener('click', () => toggleDrawer(false));
+  backdrop?.addEventListener('click', () => toggleDrawer(false));
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drawer && !drawer.hidden) {
+      const lb = document.getElementById('lightbox') as HTMLDialogElement | null;
+      if (!lb?.open) toggleDrawer(false);
+    }
+  });
+
+  document.querySelectorAll<HTMLElement>('.seg-group').forEach((group) => {
+    const key = group.dataset.key;
+    if (!key) return;
+    group.querySelectorAll<HTMLButtonElement>('.seg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = getSettings();
+        next[key] = btn.dataset.val;
+        applySettings(next);
+      });
+    });
+  });
+
+  function bindRange(input: HTMLInputElement | null, key: string) {
+    input?.addEventListener('input', () => {
+      const next = getSettings();
+      next[key] = Number(input.value);
+      applySettings(next);
+    });
+  }
+
+  bindRange(colsDesktopInput, 'colsDesktop');
+  bindRange(colsMobileInput, 'colsMobile');
+  bindRange(gapInput, 'gap');
+  bindRange(radiusInput, 'radius');
+
+  resetBtn?.addEventListener('click', () => {
+    const defaults = Object.assign({}, (window as any).__GALLERY_DEFAULTS__ || {});
+    applySettings(defaults);
+    if (copyStatus) copyStatus.textContent = '已還原預設版面';
+  });
+
+  copyBtn?.addEventListener('click', async () => {
+    const s = getSettings();
+    const snippet = `export const DEFAULT_SETTINGS: GallerySettings = {
+  theme: '${s.theme}',
+  layout: '${s.layout}',
+  colsDesktop: ${s.colsDesktop},
+  colsMobile: ${s.colsMobile},
+  gap: ${s.gap},
+  radius: ${s.radius},
+  captionMode: '${s.captionMode}',
+};`;
+    try {
+      await navigator.clipboard.writeText(snippet);
+      if (copyStatus) copyStatus.textContent = '已複製設定碼！貼入 src/lib/config.ts 即可。';
+    } catch {
+      if (copyStatus) copyStatus.textContent = '瀏覽器阻擋剪貼簿，請於 Console 查看。';
+      console.log(snippet);
+    }
+  });
+
+  // 初始化時同步套用至頁面上的 .photo-wall
+  applySettings(getSettings(), false);
+  window.addEventListener('gallery:settings-changed', (e: any) => {
+    if (e.detail) syncUI(e.detail);
+  });
+</script>
+
+<style>
+  .drawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(2px);
+  }
+  .drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    width: min(340px, 92vw);
+    height: 100vh;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.14);
+  }
+  .drawer[hidden],
+  .drawer-backdrop[hidden] {
+    display: none;
+  }
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .drawer-head h2 {
+    margin: 0;
+    font-size: 1rem;
+  }
+  .icon-close {
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-size: 1.6rem;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0 4px;
+  }
+  .drawer-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .drawer-hint {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--surface-alt);
+    color: var(--muted);
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+  .field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .field-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    font-weight: 600;
+  }
+  .seg-group {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--surface-alt);
+    border: 1px solid var(--border);
+  }
+  .seg-btn {
+    border: none;
+    border-radius: 6px;
+    padding: 6px 8px;
+    background: transparent;
+    color: var(--text);
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .seg-btn.active {
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  input[type='range'] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .drawer-foot {
+    padding: 14px 20px 18px;
+    border-top: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+    align-items: center;
+  }
+  .btn-primary {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-text);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .copy-status {
+    grid-column: 1 / -1;
+    margin: 0;
+    min-height: 1.2em;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+</style>
